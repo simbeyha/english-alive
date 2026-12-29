@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ENGLISH ALIVE">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="36%" r="78%">
+      <stop offset="0%" stop-color="#16305E"/>
+      <stop offset="48%" stop-color="#0B0E14"/>
+      <stop offset="100%" stop-color="#06080D"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity=".62"/>
+      <stop offset="55%" stop-color="#3B82F6" stop-opacity=".16"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pageL" x1="0.05" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="42%" stop-color="#60A5FA"/>
+      <stop offset="78%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="pageR" x1="0.95" y1="0" x2="0.1" y2="1">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="42%" stop-color="#60A5FA"/>
+      <stop offset="78%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="nib" x1="0.25" y1="0.05" x2="0.75" y2="0.95">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#DBEAFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="238" fill="url(#halo)"/>
+  <!-- fine dotted guide ring (series detail) -->
+  <circle cx="256" cy="256" r="212" fill="none" stroke="#60A5FA" stroke-opacity=".34" stroke-width="6" stroke-dasharray="3 19" stroke-linecap="round"/>
+  <!-- open book: two symmetric page arcs -->
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M256 170 C 224 148 168 144 118 166 L 118 358 C 168 336 224 340 256 362 Z" fill="url(#pageL)" stroke="url(#pageL)" stroke-width="8"/>
+    <path d="M256 170 C 288 148 344 144 394 166 L 394 358 C 344 336 288 340 256 362 Z" fill="url(#pageR)" stroke="url(#pageR)" stroke-width="8"/>
+  </g>
+  <!-- page text lines -->
+  <g fill="none" stroke="#1D4ED8" stroke-opacity=".62" stroke-width="9" stroke-linecap="round">
+    <path d="M146 216 C 172 205 198 206 222 218"/>
+    <path d="M146 256 C 172 245 198 246 222 258"/>
+    <path d="M146 296 C 172 285 198 286 222 298"/>
+    <path d="M366 216 C 340 205 314 206 290 218"/>
+    <path d="M366 256 C 340 245 314 246 290 258"/>
+    <path d="M366 296 C 340 285 314 286 290 298"/>
+  </g>
+  <!-- glowing nib at the spine -->
+  <circle cx="256" cy="276" r="116" fill="url(#halo)"/>
+  <path d="M236 192 Q 256 178 276 192 C 294 222 302 254 302 292 C 302 318 286 338 274 356 L 256 388 L 238 356 C 226 338 210 318 210 292 C 210 254 218 222 236 192 Z" fill="url(#nib)" stroke="url(#nib)" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M236 194 C 218 224 214 256 214 292 C 214 318 228 338 240 356 L 256 386 Z" fill="#FFFFFF" fill-opacity=".28"/>
+  <circle cx="256" cy="284" r="10" fill="#0B0E14"/>
+  <path d="M256 294 V 372" fill="none" stroke="#0B0E14" stroke-width="7" stroke-linecap="round"/>
+</svg>
