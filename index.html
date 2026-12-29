@@ -581,6 +581,13 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(-
 .setting-row .sr-ctl{flex-shrink:0;display:flex;align-items:center;gap:6px}
 .setting-row .sr-ctl input[type=number]{width:82px;text-align:center}
 .tts-test{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg-2);margin-top:10px}
+/* TTS 톤(음높이) 조절 */
+.tts-pitch-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tts-pitch-btn{min-height:44px;padding:0 12px;border-radius:11px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:700}
+.tts-pitch-btn.on{background:var(--blue-tint);border-color:var(--blue-line);color:var(--blue-pale)}
+.tts-pitch-btn:active{background:var(--surface-3)}
+.tts-pitch-val{font-size:12.5px;font-weight:800;color:var(--blue-light);font-variant-numeric:tabular-nums;margin-left:4px}
+input[type=range][data-pitch-range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
 
 /* ---------- misc ---------- */
 .icon-btn:disabled,.btn:disabled{pointer-events:none}
@@ -1154,7 +1161,7 @@ function clearSession() { SESSION = null; saveSession(); }
 
 const DEFAULT_SETTINGS = {
   newPerDay: 20, reviewPerDay: 30,
-  speechRate: 0.9, speechRepeat: 1, voiceUS: '', voiceUK: '',
+  speechRate: 0.9, speechRepeat: 1, speechPitch: 1.18, voiceUS: '', voiceUK: '',
   caseSensitiveDefault: false, seedVersion: SEED_VERSION
 };
 
@@ -1354,6 +1361,66 @@ function dataURLToBlob(dataUrl) {
 }
 
 /* ---------- TTS (SpeechSynthesis) ---------- */
+const TTS_DEFAULT_PITCH = 1.18;
+const TTS_PITCH_MIN = 0.8;
+const TTS_PITCH_MAX = 1.5;
+const TTS_PITCH_PRESETS = [
+  { v: 1.0, label: '차분 1.0' },
+  { v: 1.18, label: '밝게 1.18' },
+  { v: 1.32, label: '소년 1.32' }
+];
+/* iOS/macOS 기계음·괴기 novelty 음성 — 자동 선택에서 제외 (사용자가 직접 고르면 사용) */
+const TTS_NOVELTY_VOICES = [
+  'zarvox', 'bells', 'boing', 'bubbles', 'cellos', 'deranged', 'good news', 'bad news',
+  'hysterical', 'organ', 'superstar', 'trinoids', 'whisper', 'albert', 'fred', 'junior',
+  'ralph', 'bahh', 'jester', 'wobble'
+];
+/* 지나치게 저음인 기본 남성 음성 — 자동 우선순위에서 뒤로 */
+const TTS_LOW_VOICES = ['david', 'mark', 'george', 'alex', 'daniel', 'james'];
+/* 자연스럽고 밝은 표준 음성 — 앞 순서일수록 우선 */
+const TTS_PREFERRED_VOICES = [
+  'martha', 'kate', 'serena', 'stephanie', 'oliver', 'arthur', 'samantha', 'ava', 'zoe',
+  'nicky', 'allison', 'aaron', 'evan', 'google uk english female', 'google us english',
+  'microsoft sonia', 'microsoft libby', 'microsoft hazel', 'microsoft zira',
+  'karen', 'moira', 'tessa', 'fiona', 'victoria', 'susan',
+  'microsoft aria', 'microsoft jenny', 'microsoft michelle'
+];
+function ttsVoiceName(v) {
+  return String((v && v.name) || '').toLowerCase().replace(/\([^)]*\)/g, '').trim();
+}
+function ttsVoiceIsNovelty(v) {
+  const n = ttsVoiceName(v);
+  return TTS_NOVELTY_VOICES.some(x => n.includes(x));
+}
+function ttsVoiceIsLow(v) {
+  const n = ttsVoiceName(v);
+  return TTS_LOW_VOICES.some(x => n.includes(x));
+}
+function ttsPitchClamp(v) {
+  const n = Number(v);
+  return (isFinite(n) && n > 0) ? clamp(n, TTS_PITCH_MIN, TTS_PITCH_MAX) : TTS_DEFAULT_PITCH;
+}
+function ttsPitchPresetsHtml(current, act) {
+  const cur = Number(current);
+  return TTS_PITCH_PRESETS.map(p => {
+    const on = Math.abs(cur - p.v) < 0.001;
+    return `<button type="button" class="tts-pitch-btn${on ? ' on' : ''}" data-act="${act}" data-v="${p.v}" aria-pressed="${on}">${p.label}</button>`;
+  }).join('');
+}
+function ttsPitchUiSync(box, val) {
+  if (!box) return;
+  const v = Number(val);
+  if (!isFinite(v)) return;
+  const rng = box.querySelector('input[type="range"][data-pitch-range]');
+  if (rng) rng.value = String(v);
+  const out = box.querySelector('[data-pitch-val]');
+  if (out) out.textContent = v.toFixed(2);
+  box.querySelectorAll('.tts-pitch-btn').forEach(b => {
+    const on = Math.abs(Number(b.dataset.v) - v) < 0.001;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
 const TTS = {
   voices: [],
   ready: false,
@@ -1373,16 +1440,41 @@ const TTS = {
     const l = lang.toLowerCase().replace('_', '-');
     return this.enVoices().filter(v => (v.lang || '').toLowerCase().replace('_', '-') === l);
   },
+  pitch() {
+    return ttsPitchClamp(S.settings.speechPitch);
+  },
+  voiceScore(v, lang) {
+    const n = ttsVoiceName(v);
+    if (ttsVoiceIsNovelty(v)) return -1000;
+    let s = 0;
+    const pi = TTS_PREFERRED_VOICES.findIndex(x => n.includes(x));
+    if (pi >= 0) s += 200 - Math.min(pi, 60) * 2;
+    else if (ttsVoiceIsLow(v)) s -= 50;
+    else s += 100;
+    const vl = String(v.lang || '').toLowerCase().replace('_', '-');
+    const wl = String(lang || '').toLowerCase().replace('_', '-');
+    if (wl && vl === wl) s += 40;
+    if (/^en-(us|gb|au|ca|nz|ie)/.test(vl)) s += 10;
+    return s;
+  },
+  bestVoice(list, lang) {
+    const arr = Array.from(list || []);
+    if (!arr.length) return null;
+    const scored = arr.map((v, i) => ({ v, i, s: this.voiceScore(v, lang) }));
+    const good = scored.filter(x => x.s > -500);
+    if (!good.length) return arr[0];
+    good.sort((a, b) => (b.s - a.s) || (a.i - b.i));
+    return good[0].v;
+  },
   pick(lang) {
     const saved = lang === 'en-GB' ? S.settings.voiceUK : S.settings.voiceUS;
-    const list = this.langVoices(lang);
     if (saved) {
       const hit = this.enVoices().find(v => v.voiceURI === saved || v.name === saved);
       if (hit) return hit;
     }
-    if (list.length) return list[0];
-    const anyEn = this.enVoices();
-    return anyEn.length ? anyEn[0] : null;
+    const list = this.langVoices(lang);
+    const pool = list.length ? list : this.enVoices();
+    return this.bestVoice(pool, lang);
   },
   speak(text, opts) {
     opts = opts || {};
@@ -1395,6 +1487,8 @@ const TTS = {
     const lang = opts.lang || 'en-US';
     const rate = opts.rate || Number(S.settings.speechRate) || 0.9;
     const repeats = clamp(parseInt(opts.repeat || S.settings.speechRepeat || 1, 10) || 1, 1, 5);
+    const pitchRaw = opts.pitch != null ? Number(opts.pitch) : this.pitch();
+    const pitch = (isFinite(pitchRaw) && pitchRaw > 0) ? clamp(pitchRaw, 0.5, 2) : TTS_DEFAULT_PITCH;
     try {
       window.speechSynthesis.cancel();
       const voice = this.pick(lang);
@@ -1404,6 +1498,7 @@ const TTS = {
         u.lang = voice ? (voice.lang || lang) : lang;
         if (voice) u.voice = voice;
         u.rate = rate;
+        u.pitch = pitch;
         u.onend = () => { count++; if (count < repeats) setTimeout(speakOnce, 350); };
         u.onerror = () => {};
         window.speechSynthesis.speak(u);
@@ -6279,6 +6374,7 @@ VIEWS.record = function () {
   const usVoices = TTS.langVoices('en-US');
   const ukVoices = TTS.langVoices('en-GB');
   const exams = examsArr();
+  const pitch = TTS.pitch();
 
   let h = `<div class="page-head"><div>
       <div class="page-kicker">RECORD</div>
@@ -6368,11 +6464,11 @@ VIEWS.record = function () {
       ${!('speechSynthesis' in window) ? `<div class="notice danger" style="margin-top:10px">이 환경에서는 음성 읽기(SpeechSynthesis)를 지원하지 않아요.</div>` : ''}
       ${'speechSynthesis' in window && !enVoices.length ? `<div class="notice warn" style="margin-top:10px">영어 음성을 아직 불러오지 못했어요. 기기나 브라우저에 영어 TTS 음성이 없으면 재생되지 않을 수 있어요. (앱을 다시 열거나 “음성 새로고침”을 눌러 보세요.)</div>` : ''}
       <div class="field" style="margin-top:12px"><label class="f-label" for="ttsUS">미국식 음성 선택</label>
-        <select id="ttsUS" data-ch="ttsVoiceUS"><option value="">기본 (첫 번째 미국식 음성)</option>
+        <select id="ttsUS" data-ch="ttsVoiceUS"><option value="">기본 (자동 선택 · 밝은 음성 우선)</option>
           ${TTS.enVoices().map(v => `<option value="${esc(v.voiceURI || v.name)}" ${sameVoice(v, S.settings.voiceUS) ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
         </select></div>
       <div class="field"><label class="f-label" for="ttsUK">영국식 음성 선택</label>
-        <select id="ttsUK" data-ch="ttsVoiceUK"><option value="">기본 (첫 번째 영국식 음성)</option>
+        <select id="ttsUK" data-ch="ttsVoiceUK"><option value="">기본 (자동 선택 · 밝은 음성 우선)</option>
           ${TTS.enVoices().map(v => `<option value="${esc(v.voiceURI || v.name)}" ${sameVoice(v, S.settings.voiceUK) ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
         </select></div>
       <div class="form-grid">
@@ -6380,6 +6476,15 @@ VIEWS.record = function () {
           <select id="ttsRate" data-ch="ttsRate">${[0.6, 0.8, 0.9, 1.0, 1.2].map(r => `<option value="${r}" ${Number(S.settings.speechRate) === r ? 'selected' : ''}>${r}배속</option>`).join('')}</select></div>
         <div class="field"><label class="f-label" for="ttsRepeat">반복 듣기</label>
           <select id="ttsRepeat" data-ch="ttsRepeat">${[1, 2, 3].map(n => `<option value="${n}" ${Number(S.settings.speechRepeat) === n ? 'selected' : ''}>${n}회</option>`).join('')}</select></div>
+      </div>
+      <div class="field" style="margin-top:12px" data-pitch-box="tts">
+        <label class="f-label" for="ttsPitch">톤(음높이) <span class="tts-pitch-val" data-pitch-val="tts">${pitch.toFixed(2)}</span></label>
+        <input type="range" id="ttsPitch" min="0.8" max="1.5" step="0.05" value="${pitch}" data-pitch-range="tts" data-in="ttsPitch" data-ch="ttsPitch" aria-label="톤(음높이)">
+        <div class="tts-pitch-presets">
+          ${ttsPitchPresetsHtml(pitch, 'ttsPitchPreset')}
+          <button class="btn sm soft" data-act="ttsTestPlay" data-lang="en-US">▶ 테스트 재생</button>
+        </div>
+        <div class="tiny muted" style="margin-top:6px">기본 1.18(밝고 젊은 톤) · 낮은 톤은 무섭게 들릴 수 있어요. 기계음 음성은 자동 선택에서 건너뛰어요.</div>
       </div>
       <div class="tts-test">
         <label class="f-label" for="ttsTest">테스트 문장</label>
@@ -6402,6 +6507,19 @@ CHANGE.ttsVoiceUS = (el) => { S.settings.voiceUS = el.value; save('settings'); t
 CHANGE.ttsVoiceUK = (el) => { S.settings.voiceUK = el.value; save('settings'); toast('영국식 음성을 저장했어요.'); };
 CHANGE.ttsRate = (el) => { S.settings.speechRate = Number(el.value) || 0.9; save('settings'); };
 CHANGE.ttsRepeat = (el) => { S.settings.speechRepeat = clamp(parseInt(el.value, 10) || 1, 1, 5); save('settings'); };
+INPUT.ttsPitch = (el) => {
+  S.settings.speechPitch = ttsPitchClamp(el.value);
+  save('settings');
+  ttsPitchUiSync(el.closest('[data-pitch-box]'), S.settings.speechPitch);
+};
+CHANGE.ttsPitch = (el) => INPUT.ttsPitch(el);
+ACT.ttsPitchPreset = (el) => {
+  const v = ttsPitchClamp(el.dataset.v);
+  S.settings.speechPitch = v;
+  save('settings');
+  ttsPitchUiSync(el.closest('[data-pitch-box]'), v);
+  toast(`톤(음높이) ${v.toFixed(2)}로 설정했어요.`);
+};
 ACT.ttsRefresh = () => { TTS.refresh(); render(); toast('음성 목록을 다시 불러왔어요.'); };
 ACT.ttsTestPlay = (el) => {
   const inp = document.getElementById('ttsTest');
@@ -6720,7 +6838,7 @@ const ACC_MODES = [
 
 const ACCENT = {
   profile: null, lessons: {}, sentences: {}, monologues: {}, phonemes: {}, notes: {},
-  logs: {}, settings: { voiceURI: '', rate: 0.9, repeat: 1 }, ui: {}
+  logs: {}, settings: { voiceURI: '', rate: 0.9, repeat: 1, pitch: 1.18 }, ui: {}
 };
 let ACC_LAB_SEG = 'artic';   // LAB 상단 2분할: artic(조음 연구) | inton(억양 훈련)
 let ACC_NOTE_SEG = 'note';    // NOTE 상단 2분할: note(발음 노트) | profile(스타일 설정)
@@ -6743,7 +6861,7 @@ function accentLoad() {
   ACCENT.notes = readJSON(ACC_K.notes, null);
   ACCENT.logs = readJSON(ACC_K.logs, null);
   const st = readJSON(ACC_K.settings, null);
-  ACCENT.settings = Object.assign({ voiceURI: '', rate: 0.9, repeat: 1 }, (st && typeof st === 'object') ? st : {});
+  ACCENT.settings = Object.assign({ voiceURI: '', rate: 0.9, repeat: 1, pitch: 1.18 }, (st && typeof st === 'object') ? st : {});
   ACCENT.ui = readJSON(ACC_K.ui, null) || {};
   const seed = readJSON(ACC_K.seed, null) || {};
   if (!ACCENT.profile || !ACCENT.lessons || !ACCENT.sentences || !ACCENT.monologues || !ACCENT.phonemes || !ACCENT.notes || !ACCENT.logs) {
@@ -7191,6 +7309,14 @@ async function accentDeleteRecording(id) {
 }
 
 /* ---------- ACCENT TTS ---------- */
+function accentPitchValue() {
+  const p = Number(ACCENT.settings.pitch);
+  return (isFinite(p) && p > 0) ? clamp(p, TTS_PITCH_MIN, TTS_PITCH_MAX) : TTS_DEFAULT_PITCH;
+}
+function accentPitchClamp(v) {
+  const n = Number(v);
+  return (isFinite(n) && n > 0) ? clamp(n, TTS_PITCH_MIN, TTS_PITCH_MAX) : TTS_DEFAULT_PITCH;
+}
 function accentVoiceList() {
   try { TTS.refresh(); } catch (e) {}
   return TTS.enVoices();
@@ -7199,9 +7325,9 @@ function accentPickVoice() {
   const list = accentVoiceList();
   const saved = ACCENT.settings.voiceURI;
   if (saved) { const hit = list.find(v => v.voiceURI === saved || v.name === saved); if (hit) return hit; }
-  const uk = list.find(v => /^en[-_]GB/i.test(v.lang || ''));
-  if (uk) return uk;
-  return list.length ? list[0] : null;
+  const uk = list.filter(v => /^en[-_]GB/i.test(v.lang || ''));
+  if (uk.length) return TTS.bestVoice(uk, 'en-GB');
+  return TTS.bestVoice(list, 'en-GB');
 }
 function accentVoiceInfo() {
   const v = accentPickVoice();
@@ -7234,6 +7360,8 @@ function accentSpeak(text, opts) {
   const voice = opts.voice || accentPickVoice();
   const rate = clamp(Number(opts.rate != null ? opts.rate : ACCENT.settings.rate) || 0.9, 0.6, 1.2);
   const repeat = clamp(parseInt(opts.repeat != null ? opts.repeat : ACCENT.settings.repeat, 10) || 1, 1, 5);
+  const pitchRaw = opts.pitch != null ? Number(opts.pitch) : accentPitchValue();
+  const pitch = (isFinite(pitchRaw) && pitchRaw > 0) ? clamp(pitchRaw, 0.5, 2) : TTS_DEFAULT_PITCH;
   let count = 0;
   const speakOnce = () => {
     if (token !== ACC_SPEAK.token) return;
@@ -7242,6 +7370,7 @@ function accentSpeak(text, opts) {
       u.lang = voice ? (voice.lang || 'en-GB') : 'en-GB';
       if (voice) u.voice = voice;
       u.rate = rate;
+      u.pitch = pitch;
       u.onend = () => {
         if (token !== ACC_SPEAK.token) return;
         count++;
@@ -7272,6 +7401,8 @@ function accentSpeakQueue(items, opts) {
   const voice = opts.voice || accentPickVoice();
   const rate = clamp(Number(opts.rate != null ? opts.rate : ACCENT.settings.rate) || 0.9, 0.6, 1.2);
   const repeat = clamp(parseInt(opts.repeat != null ? opts.repeat : ACCENT.settings.repeat, 10) || 1, 1, 5);
+  const pitchRaw = opts.pitch != null ? Number(opts.pitch) : accentPitchValue();
+  const pitch = (isFinite(pitchRaw) && pitchRaw > 0) ? clamp(pitchRaw, 0.5, 2) : TTS_DEFAULT_PITCH;
   let idx = 0, rep = 0;
   const next = () => {
     if (token !== ACC_SPEAK.token) return;
@@ -7287,6 +7418,7 @@ function accentSpeakQueue(items, opts) {
       u.lang = voice ? (voice.lang || 'en-GB') : 'en-GB';
       if (voice) u.voice = voice;
       u.rate = rate;
+      u.pitch = pitch;
       u.onend = () => {
         if (token !== ACC_SPEAK.token) return;
         rep++;
@@ -7391,7 +7523,7 @@ function accentRestoreData(d) {
   ACCENT.phonemes = (d && d.phonemes) || {};
   ACCENT.notes = (d && d.notes) || {};
   ACCENT.logs = (d && d.logs) || {};
-  ACCENT.settings = Object.assign({ voiceURI: '', rate: 0.9, repeat: 1 }, (d && d.settings) || {});
+  ACCENT.settings = Object.assign({ voiceURI: '', rate: 0.9, repeat: 1, pitch: 1.18 }, (d && d.settings) || {});
   ACCENT.ui = (d && d.ui) || {};
   accentSave('all');
 }
@@ -7413,7 +7545,7 @@ async function accentResetAll() {
   ACC_RECS.length = 0;
   Object.keys(ACC_REC_OBJ_URLS).forEach(k => { try { URL.revokeObjectURL(ACC_REC_OBJ_URLS[k]); } catch (e) {} delete ACC_REC_OBJ_URLS[k]; });
   ACCENT.profile = null; ACCENT.lessons = {}; ACCENT.sentences = {}; ACCENT.monologues = {}; ACCENT.phonemes = {}; ACCENT.notes = {}; ACCENT.logs = {}; ACCENT.ui = {};
-  ACCENT.settings = { voiceURI: '', rate: 0.9, repeat: 1 };
+  ACCENT.settings = { voiceURI: '', rate: 0.9, repeat: 1, pitch: 1.18 };
   accentSeedInit(true);
 }
 
@@ -7467,6 +7599,7 @@ function accentOpenDay(id) { accentSetCurrentDay(id); accentLogToday(id); setTab
 function accTtsControlsHtml(compact) {
   const info = accentVoiceInfo();
   const list = accentVoiceList();
+  const pitch = accentPitchValue();
   const rates = [0.6, 0.8, 0.9, 1.0, 1.2];
   const repeats = [1, 3, 5];
   return `<div class="acc-block gold">
@@ -7494,6 +7627,18 @@ function accTtsControlsHtml(compact) {
       <span class="tiny muted" style="font-weight:700;margin-left:4px">반복</span>
       ${repeats.map(n => `<button class="acc-sbtn ${Number(ACCENT.settings.repeat) === n ? 'on' : ''}" data-act="accTtsRepeat" data-v="${n}">${n}회</button>`).join('')}
     </div>
+    <div data-pitch-box="acc">
+      <div class="acc-speed">
+        <span class="tiny muted" style="font-weight:700">톤(음높이)</span>
+        <input type="range" id="accTtsPitch" min="0.8" max="1.5" step="0.05" value="${pitch}" data-pitch-range="acc" data-in="accTtsPitch" data-ch="accTtsPitch" aria-label="톤(음높이)" style="flex:1;min-width:120px;height:44px;accent-color:var(--blue)">
+        <span class="tts-pitch-val" data-pitch-val="acc">${pitch.toFixed(2)}</span>
+      </div>
+      <div class="acc-speed" style="margin-top:2px">
+        ${ttsPitchPresetsHtml(pitch, 'accTtsPitchPreset')}
+        <button class="btn sm soft" data-act="accTtsTestPlay">▶ 테스트 재생</button>
+      </div>
+      <div class="tiny muted" style="margin-top:4px">기본 1.18(밝고 젊은 톤) · 기계음·괴기 음성은 자동 선택에서 건너뛰어요.</div>
+    </div>
     <div class="acc-graph-note">※ 기본 TTS는 영국식×러시아식 혼합 억양을 재현하지 않습니다. 혼합 억양은 억양 그래프와 F·G·H 지침으로 따로 연습해요.</div>
   </div>`;
 }
@@ -7501,6 +7646,20 @@ ACT.accTtsRate = (el) => { ACCENT.settings.rate = clamp(Number(el.dataset.v) || 
 ACT.accTtsRepeat = (el) => { ACCENT.settings.repeat = clamp(parseInt(el.dataset.v, 10) || 1, 1, 5); accentSave('settings'); render(); toast(`반복 ${ACCENT.settings.repeat}회`); };
 ACT.accTtsRefresh = () => { TTS.refresh(); render(); toast('음성 목록을 새로고침했어요.'); };
 CHANGE.accVoice = (el) => { ACCENT.settings.voiceURI = el.value; accentSave('settings'); render(); toast('ACCENT LAB 음성을 저장했어요.'); };
+INPUT.accTtsPitch = (el) => {
+  ACCENT.settings.pitch = accentPitchClamp(el.value);
+  accentSave('settings');
+  ttsPitchUiSync(el.closest('[data-pitch-box]'), ACCENT.settings.pitch);
+};
+CHANGE.accTtsPitch = (el) => INPUT.accTtsPitch(el);
+ACT.accTtsPitchPreset = (el) => {
+  const v = accentPitchClamp(el.dataset.v);
+  ACCENT.settings.pitch = v;
+  accentSave('settings');
+  ttsPitchUiSync(el.closest('[data-pitch-box]'), v);
+  toast(`톤(음높이) ${v.toFixed(2)}로 설정했어요.`);
+};
+ACT.accTtsTestPlay = () => { accentSpeak('Learn it. Understand it. Make it yours.'); };
 
 /* ---------- 전용 5탭: TODAY · LAB · MONOLOGUE · VOICE · NOTE ---------- */
 function accSegHtml(act, items, active) {
