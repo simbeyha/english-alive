@@ -684,6 +684,39 @@ input[type=range][data-pitch-range]{width:100%;height:44px;accent-color:var(--bl
 .seg.seg-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .diary-date-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 2px;min-width:0;flex-wrap:wrap}
 
+/* ============================================================
+   v5 — 텍스트 다이어트(접기 토글) · 버전 배지 · 현재 음성 · SW 업데이트 바
+   ============================================================ */
+.ver-badge{
+  display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 7px;border-radius:999px;
+  background:var(--blue-tint);border:1px solid var(--blue-line);color:var(--blue-pale);
+  font-size:11px;font-weight:800;letter-spacing:.02em;line-height:1;vertical-align:middle;white-space:nowrap;
+}
+.fold{margin-top:10px;border:1px solid var(--line);border-radius:13px;background:var(--surface);padding:0 12px;min-width:0}
+.fold>summary{list-style:none;min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--blue-soft);line-height:1.45;padding:4px 0}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:'▸';color:var(--text-3);font-size:12px;flex:0 0 auto}
+.fold[open]>summary::before{content:'▾'}
+.fold-body{padding:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.6;min-width:0}
+.fold-body .tiny{margin-top:0}
+details.fold.card{margin-top:10px;padding:0 14px}
+details.fold.card>summary{color:var(--text-2)}
+details.fold.acc-tts-fold>summary::after{content:''}
+.tts-now-box{margin-top:2px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:10px 12px;min-width:0}
+.tts-now-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.tts-now-row + .tts-now-row{margin-top:8px}
+.tts-now-k{font-size:12px;font-weight:800;color:var(--text-2);flex:0 0 auto;min-width:38px}
+.tts-now-v{font-size:12.5px;font-weight:700;color:var(--blue-pale);flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
+.tts-now-row .btn{flex:0 0 auto;min-height:40px}
+#swUpdateBar{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;
+  min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--blue-line);
+  background:var(--blue-deep);color:#FFFFFF;font-size:13px;font-weight:800;
+  box-shadow:0 10px 24px rgba(0,0,0,.45);max-width:calc(100vw - 24px);white-space:nowrap;
+}
+#swUpdateBar.show{display:inline-flex;align-items:center;gap:6px}
+#swUpdateBar:active{background:var(--blue-deeper)}
+
 
 /* ===== 05-accent.css ===== */
 /* ============================================================
@@ -973,6 +1006,26 @@ input[type=range][data-pitch-range]{width:100%;height:44px;accent-color:var(--bl
 .acc-tts-fold[open]{padding-bottom:12px}
 .acc-tts-fold .acc-block{margin-top:0}
 
+/* ---------- v5: 접히는 ACCENT 블록 · 문장 카드 토글 ---------- */
+details.acc-block > summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:44px;
+  margin:-10px 0 -8px;font-size:13px;font-weight:800;line-height:1.45;letter-spacing:.02em;
+}
+details.acc-block > summary::-webkit-details-marker{display:none}
+details.acc-block > summary::after{content:'▾';margin-left:auto;color:var(--text-3);font-size:12px;padding-left:8px;flex:0 0 auto}
+details.acc-block[open] > summary{margin-bottom:4px}
+details.acc-block[open] > summary::after{content:'▴'}
+details.acc-block.gold > summary{color:var(--acc-gold-hi)}
+details.acc-block.uk > summary{color:var(--acc-blue)}
+details.acc-block.ru > summary{color:var(--acc-terra-hi)}
+.acc-fold-e,.acc-fold-fgh{margin-top:10px}
+.acc-fold-e > summary,.acc-fold-fgh > summary{color:var(--acc-gold-hi)}
+.acc-fold-fgh[open]{padding-bottom:4px}
+.acc-fold-fgh .acc-block{margin-top:8px}
+.acc-graph-legend-mini{gap:10px}
+.acc-graph-legend-mini span{display:inline-flex;align-items:center;gap:4px}
+.acc-sent-card .acc-graph-note{margin-top:2px}
+
 </style>
 </head>
 <body>
@@ -1019,6 +1072,7 @@ input[type=range][data-pitch-range]{width:100%;height:44px;accent-color:var(--bl
     <div id="modalBody"></div>
   </div>
 </div>
+<button id="swUpdateBar" type="button" hidden>⟳ 새 버전 적용 · 새로고침</button>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script>
 /* ===== 10-core.js ===== */
@@ -1040,7 +1094,7 @@ const COLLS = ['words', 'grammar', 'sentences', 'quotes', 'songs', 'diaries', 'r
 const CATEGORIES = ['기초', 'TOEIC', '편입', 'TOEFL', '심리학', '뇌과학', 'HCI', '디자인', '팝송', '영화', '명언', '오답'];
 const INTERVALS = [1, 3, 7, 14, 30];
 const SEED_VERSION = 1;
-const APP_VERSION = 1;
+const APP_VERSION = 5;
 
 const S = {
   meta: {}, settings: {},
@@ -1369,11 +1423,12 @@ const TTS_PITCH_PRESETS = [
   { v: 1.18, label: '밝게 1.18' },
   { v: 1.32, label: '소년 1.32' }
 ];
-/* iOS/macOS 기계음·괴기 novelty 음성 — 자동 선택에서 제외 (사용자가 직접 고르면 사용) */
+/* iOS/macOS 저음·기계음·장난감 novelty 음성 — 자동 선택·음성 순환에서 제외 (사용자가 직접 고르면 사용) */
 const TTS_NOVELTY_VOICES = [
   'zarvox', 'bells', 'boing', 'bubbles', 'cellos', 'deranged', 'good news', 'bad news',
   'hysterical', 'organ', 'superstar', 'trinoids', 'whisper', 'albert', 'fred', 'junior',
-  'ralph', 'bahh', 'jester', 'wobble'
+  'ralph', 'bahh', 'jester', 'wobble',
+  'grandpa', 'grandma', 'reed', 'rocko', 'eddy', 'shelley', 'sandy', 'flo', 'kathy', 'daniel'
 ];
 /* 지나치게 저음인 기본 남성 음성 — 자동 우선순위에서 뒤로 */
 const TTS_LOW_VOICES = ['david', 'mark', 'george', 'alex', 'daniel', 'james'];
@@ -1424,16 +1479,42 @@ function ttsPitchUiSync(box, val) {
 const TTS = {
   voices: [],
   ready: false,
+  _pollN: 0,
+  _pollTimer: null,
+  _notified: false,
+  /* iOS Safari는 첫 getVoices()가 []로 오는 경우가 많아 짧게 재조회한다 */
   refresh() {
+    let had = this.voices.length;
     try {
       if (!('speechSynthesis' in window)) { this.voices = []; this.ready = true; return []; }
-      this.voices = window.speechSynthesis.getVoices() || [];
-    } catch (e) { this.voices = []; }
+      const got = window.speechSynthesis.getVoices() || [];
+      if (got.length) {
+        this.voices = got;
+        this._pollN = 0;
+        if (this._pollTimer) { clearTimeout(this._pollTimer); this._pollTimer = null; }
+      } else if (!had) {
+        this.voices = [];
+      }
+    } catch (e) { if (!had) this.voices = []; }
     this.ready = true;
+    if (this.voices.length && (!had || !this._notified)) {
+      this._notified = true;
+      this._notify();
+    }
+    if (!this.voices.length && this._pollN < 8 && !this._pollTimer) this._schedulePoll();
     return this.voices;
   },
+  _schedulePoll() {
+    const delays = [120, 250, 400, 700, 1000, 1400, 1800, 2200];
+    const d = delays[Math.min(this._pollN, delays.length - 1)];
+    this._pollN++;
+    this._pollTimer = setTimeout(() => { this._pollTimer = null; this.refresh(); }, d);
+  },
+  _notify() {
+    if (typeof onTtsVoicesSettled === 'function') { try { onTtsVoicesSettled(); } catch (e) {} }
+  },
   enVoices() {
-    if (!this.ready) this.refresh();
+    if (!this.ready || !this.voices.length) this.refresh();
     return this.voices.filter(v => /^en[-_]/i.test(v.lang || ''));
   },
   langVoices(lang) {
@@ -1508,8 +1589,29 @@ const TTS = {
     } catch (e) { toast('음성 재생에 실패했어요.'); return false; }
   }
 };
+/* 음성 순환용 목록 — 저음·기계음·장난감 음성 제외, 좋은 음성부터 */
+function ttsUsableVoices(lang) {
+  const en = TTS.enVoices();
+  const good = en.filter(v => !ttsVoiceIsNovelty(v));
+  const pool = good.length ? good : en;
+  return pool.slice().sort((a, b) => TTS.voiceScore(b, lang || 'en-US') - TTS.voiceScore(a, lang || 'en-US'));
+}
+function ttsVoiceLabel(v) {
+  if (!v) return '없음';
+  return `${v.name || '이름 없는 음성'}${v.lang ? ' (' + v.lang + ')' : ''}`;
+}
+/* 접기/펼치기 토글 (텍스트 다이어트용 공용 컴포넌트) */
+function foldHtml(summary, body, opts) {
+  opts = opts || {};
+  return `<details class="fold${opts.cls ? ' ' + opts.cls : ''}"${opts.open ? ' open' : ''}><summary>${esc(summary)}</summary><div class="fold-body">${body}</div></details>`;
+}
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  try { TTS.refresh(); window.speechSynthesis.onvoiceschanged = () => TTS.refresh(); } catch (e) {}
+  try {
+    TTS.refresh();
+    const onVoicesChanged = () => { TTS._notified = false; TTS.refresh(); };
+    if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', onVoicesChanged);
+    window.speechSynthesis.onvoiceschanged = onVoicesChanged;
+  } catch (e) {}
 }
 
 /* ---------- data accessors ---------- */
@@ -3223,7 +3325,6 @@ VIEWS.home = function () {
         <div class="row between"><span class="phase-tag">진행 중 · ${esc(kind)}</span>
           <span class="small num muted">${SESSION.idx + 1} / ${SESSION.queue.length}${SESSION.round > 1 ? ' · 재시험 ' + (SESSION.round - 1) + '회차' : ''}</span></div>
         <div class="pbar" style="margin-top:10px"><i style="width:${pct}%"></i></div>
-        <div class="small muted" style="margin-top:8px">멈춘 곳부터 그대로 이어서 할 수 있어요.</div>
         <button class="btn primary block" style="margin-top:12px" data-act="sessResume">이어서 하기</button>
       </div>
     </section>`;
@@ -3469,7 +3570,7 @@ VIEWS.learn = function () {
   let h = `<div class="page-head"><div>
     <div class="page-kicker">LEARN</div>
     <h1 class="page-title">연습</h1>
-    <p class="page-sub">오늘 할 연습 하나만 골라 들어가요.</p>
+    <p class="page-sub">오늘 할 연습 하나.</p>
   </div></div>`;
 
   h += `<div class="hub-list">`;
@@ -3478,8 +3579,7 @@ VIEWS.learn = function () {
     <span class="hc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4l10-10a2.5 2.5 0 0 0-3.5-3.5L4.5 16.5z"/><path d="M13.5 6.5l4 4"/></svg></span>
     <span class="hc-body">
       <span class="hc-title">단어·철자 시험</span>
-      <span class="hc-sub">오늘 세션 · 주간 누적 · 월간 점검</span>
-      <span class="hc-meta">${active ? `진행 중 · ${esc(sessionKindLabel(SESSION.kind))} ${SESSION.idx + 1}/${SESSION.queue.length}` : `오늘 ${dailyQueuePreview.length}개 준비됨`} · 주간 ${wkLatest ? wkLatest.percent + '%' : '–'} · 월간 ${moLatest ? moLatest.percent + '%' : '–'}</span>
+      <span class="hc-sub">${active ? `진행 중 · ${esc(sessionKindLabel(SESSION.kind))} ${SESSION.idx + 1}/${SESSION.queue.length}` : `오늘 ${dailyQueuePreview.length}개 준비`} · 주간 ${wkLatest ? wkLatest.percent + '%' : '–'} · 월간 ${moLatest ? moLatest.percent + '%' : '–'}</span>
     </span>
     <svg class="hc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </button>`;
@@ -3488,8 +3588,7 @@ VIEWS.learn = function () {
     <span class="hc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h9M5 18h12"/><path d="M17 12l2 2-2 2" opacity="0"/></svg></span>
     <span class="hc-body">
       <span class="hc-title">문장 분석실</span>
-      <span class="hc-sub">성분 색 구분 · 품사 제안 · 단어별 수정</span>
-      <span class="hc-meta">분석한 문장 ${sentCount}개</span>
+      <span class="hc-sub">분석한 문장 ${sentCount}개</span>
     </span>
     <svg class="hc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </button>`;
@@ -3498,8 +3597,7 @@ VIEWS.learn = function () {
     <span class="hc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l2.5 2.5"/></svg></span>
     <span class="hc-body">
       <span class="hc-title">오답 집중 복습</span>
-      <span class="hc-sub">철자를 틀린 단어만 모아 다시 시험</span>
-      <span class="hc-meta">${wrongCount ? `오답 단어 ${wrongCount}개` : '틀린 단어 없음'} · 오늘 철자 오답 ${st.spellingWrongToday}회</span>
+      <span class="hc-sub">${wrongCount ? `오답 단어 ${wrongCount}개` : '틀린 단어 없음'} · 오늘 오답 ${st.spellingWrongToday}회</span>
     </span>
     <svg class="hc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </button>`;
@@ -3525,7 +3623,7 @@ VIEWS['learn:spell'] = function () {
   let h = `<div class="page-head"><div>
     <div class="page-kicker">LEARN · SPELL</div>
     <h1 class="page-title">단어·철자 시험</h1>
-    <p class="page-sub">단어 확인 → 뜻 인식 시험 → 한국어 뜻 보고 영어 철자 직접 입력 → 오답 교정 → 재시험</p>
+    <p class="page-sub">뜻 확인 → 철자 입력 → 오답 재시험</p>
   </div></div>`;
 
   if (active) {
@@ -3533,7 +3631,6 @@ VIEWS['learn:spell'] = function () {
       <div class="row between"><span class="phase-tag">진행 중 · ${esc(sessionKindLabel(SESSION.kind))}</span>
         <span class="small num muted">${SESSION.idx + 1} / ${SESSION.queue.length}${SESSION.round > 1 ? ' · 재시험 ' + (SESSION.round - 1) + '회차' : ''}</span></div>
       <div class="pbar" style="margin-top:10px"><i style="width:${clamp(Math.round(SESSION.idx / Math.max(1, SESSION.queue.length) * 100), 0, 100)}%"></i></div>
-      <div class="small muted" style="margin-top:8px">하던 세션이 저장되어 있어요. 어디서 멈췄든 이어서 계속할 수 있어요.</div>
       <div class="row" style="margin-top:12px;gap:8px">
         <button class="btn primary grow" data-act="sessResume">이어서 하기</button>
         <button class="btn" data-act="sessExit">그만두기</button>
@@ -3543,31 +3640,31 @@ VIEWS['learn:spell'] = function () {
     h += `<div class="card">
       <div class="row between"><div class="card-title">오늘의 철자 학습</div>
         <button class="btn sm ghost" data-act="openSettings">학습량 조절</button></div>
-      <div class="card-sub">신규 ${newTarget}개 · 복습 ${reviewTarget}개 (설정에서 조절) · 지금 시작하면 ${dailyQueuePreview.length}개 단어</div>
+      <div class="card-sub">신규 ${newTarget} · 복습 ${reviewTarget} · 지금 ${dailyQueuePreview.length}개</div>
       <div class="row" style="gap:6px;margin-top:10px">
         <span class="chip goldsoft">신규 대기 ${newPoolWords().length}</span>
         <span class="chip soft">복습 대기 ${st.dueNow}</span>
         <span class="chip">뜻 가능 ${st.meaningReady} · 철자 가능 ${st.spellingReady}</span>
       </div>
       <button class="btn primary block" style="margin-top:14px" data-act="startDaily" ${dailyQueuePreview.length ? '' : 'disabled'}>${dailyQueuePreview.length ? '철자 학습 시작' : '학습할 단어 없음'}</button>
-      <div class="tiny muted" style="margin-top:8px">직접 타이핑한 철자만 정답으로 인정해요. 편집거리로 비슷한 철자를 정답 처리하지 않아요.</div>
     </div>`;
   }
 
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">점검 시험 <span class="en">Review Tests</span></div>
-      <div class="sec-sub">누적해서 쌓인 단어를 주간·월간 단위로 한 번에 점검해요.</div></div></div>
+      <div class="sec-sub">주간·월간 누적 점검</div></div></div>
     <div class="grid">
     <button class="card tap" style="text-align:left" data-act="goLearnWeekly">
       <div class="row between"><div class="card-title">주간 누적 철자 시험</div><span class="chip goldsoft">주간</span></div>
-      <div class="card-sub">이번 주에 학습·복습한 단어 ${weeklyCandidateWords().length}개 중 최대 20개를 철자로 점검해요.</div>
+      <div class="card-sub">이번 주 단어 ${weeklyCandidateWords().length}개 중 최대 20개</div>
       <div class="row" style="margin-top:8px"><span class="chip">이번 주 ${wkThisWeek}회</span>${wkLatest ? `<span class="chip forest">최근 ${wkLatest.percent}%</span>` : '<span class="chip muted">기록 없음</span>'}</div>
     </button>
     <button class="card tap" style="text-align:left" data-act="goLearnMonthly">
       <div class="row between"><div class="card-title">월간 종합 점검</div><span class="chip terra">월간</span></div>
-      <div class="card-sub">이번 달 학습 단어 10개로 뜻 인식 + 철자 입력을 함께 점검해요.</div>
+      <div class="card-sub">이번 달 단어 10개 · 뜻 + 철자</div>
       <div class="row" style="margin-top:8px"><span class="chip">이번 달 ${moThisMonth}회</span>${moLatest ? `<span class="chip forest">최근 ${moLatest.percent}%</span>` : '<span class="chip muted">기록 없음</span>'}</div>
     </button>
     </div></section>`;
+  h += foldHtml('도움말 · 철자 규칙', `<div class="tiny muted">직접 타이핑한 철자만 정답 · 편집거리로 비슷한 철자를 정답 처리하지 않아요.<br>힌트 정답은 따로 기록 · 오답은 시험 말미에 재시험 · 결과는 RECORD에 저장.</div>`);
   return h;
 };
 
@@ -3578,12 +3675,12 @@ VIEWS['learn:wrong'] = function () {
   let h = `<div class="page-head"><div>
     <div class="page-kicker">LEARN · WRONG REVIEW</div>
     <h1 class="page-title">오답 집중 복습</h1>
-    <p class="page-sub">철자를 틀린 단어만 모아 다시 시험해요. 맞히면 복습 주기가 다시 늘어나요.</p>
+    <p class="page-sub">틀린 철자를 다시 시험해요.</p>
   </div></div>`;
   h += `<div class="card">
     <div class="row" style="gap:6px"><span class="chip danger">오답 단어 ${list.length}개</span><span class="chip">최대 20문항</span><span class="chip soft">철자 입력만</span></div>
-    <div class="small muted" style="margin-top:10px">오답이 많은 단어부터 출제해요. 틀린 단어는 시험 말미에 다시 나와요.</div>
     <button class="btn primary block" style="margin-top:14px" data-act="startWrong" ${list.length && !active ? '' : 'disabled'}>${active ? '진행 중인 세션을 먼저 마무리해 주세요' : (list.length ? '오답 복습 시작' : '복습할 오답 단어 없음')}</button>
+    ${foldHtml('도움말', '<div class="tiny muted">오답이 많은 순 · 맞히면 복습 주기가 다시 늘어나요 · 틀린 단어는 시험 말미에 다시 나와요.</div>')}
   </div>`;
   h += `<section class="sec"><div class="sec-head"><div class="sec-title">틀린 단어 <span class="en">Wrong Words</span></div><span class="small muted">${list.length}개</span></div>`;
   if (!list.length) h += `<div class="empty">아직 철자를 틀린 단어가 없어요. 단어·철자 시험에서 틀리면 여기에 모여요.</div>`;
@@ -3606,7 +3703,7 @@ VIEWS['learn:weekly'] = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">LEARN · WEEKLY</div>
       <h1 class="page-title">주간 누적 철자 시험</h1>
-      <p class="page-sub">이번 주(${esc(fmtKr(ws))} ~ ${esc(fmtKr(we))})에 학습·복습한 단어를 한 번에 점검해요.</p>
+      <p class="page-sub">${esc(fmtKr(ws))} ~ ${esc(fmtKr(we))} · 이번 주 단어 점검</p>
     </div></div>`;
   h += `<div class="card">
     <div class="row" style="gap:6px">
@@ -3614,9 +3711,8 @@ VIEWS['learn:weekly'] = function () {
       <span class="chip">최대 20문항</span>
       <span class="chip soft">철자 입력만</span>
     </div>
-    <div class="small muted" style="margin-top:10px">이번 주에 틀린 단어 → 이번 주 학습 단어 → 복습 대기 · 오답 단어 순으로 골라 출제해요. 틀린 단어는 시험 말미에 다시 나와요.</div>
     <button class="btn primary block" style="margin-top:14px" data-act="startWeekly" ${cands.length && !active ? '' : 'disabled'}>${active ? '진행 중인 세션을 먼저 마무리해 주세요' : '주간 시험 시작'}</button>
-    <div class="tiny muted" style="margin-top:8px">결과는 RECORD의 점검 기록에 자동 저장돼요.</div>
+    ${foldHtml('도움말', '<div class="tiny muted">이번 주에 틀린 단어 → 이번 주 학습 단어 → 복습 대기 · 오답 순으로 출제 · 틀린 단어는 시험 말미에 다시 나와요 · 결과는 RECORD에 자동 저장.</div>')}
   </div>`;
   h += `<section class="sec"><div class="sec-head"><div class="sec-title">주간 시험 기록</div></div>`;
   if (!recs.length) h += `<div class="empty">아직 주간 시험 기록이 없어요.</div>`;
@@ -3643,16 +3739,15 @@ VIEWS['learn:monthly'] = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">LEARN · MONTHLY</div>
       <h1 class="page-title">월간 종합 점검</h1>
-      <p class="page-sub">${esc(monthLabel(mk))}에 학습한 단어로 뜻 인식과 철자 입력을 함께 점검해요.</p>
+      <p class="page-sub">${esc(monthLabel(mk))} · 뜻 + 철자 점검</p>
     </div></div>`;
   h += `<div class="card">
     <div class="row" style="gap:6px">
       <span class="chip terra">점검 대상 단어 ${cands.length}개</span>
       <span class="chip">10단어 · 뜻 + 철자</span>
     </div>
-    <div class="small muted" style="margin-top:10px">단어마다 뜻 인식(4지선다) → 철자 직접 입력 순서로 진행해요. 철자를 틀린 단어는 말미에 다시 나와요.</div>
     <button class="btn primary block" style="margin-top:14px" data-act="startMonthly" ${cands.length && !active ? '' : 'disabled'}>${active ? '진행 중인 세션을 먼저 마무리해 주세요' : '월간 점검 시작'}</button>
-    <div class="tiny muted" style="margin-top:8px">결과는 RECORD의 점검 기록에 자동 저장돼요.</div>
+    ${foldHtml('도움말', '<div class="tiny muted">뜻 인식(4지선다) → 철자 직접 입력 · 틀린 단어는 말미에 다시 나와요 · 결과는 RECORD에 자동 저장.</div>')}
   </div>`;
   h += `<section class="sec"><div class="sec-head"><div class="sec-title">월간 점검 기록</div></div>`;
   if (!recs.length) h += `<div class="empty">아직 월간 점검 기록이 없어요.</div>`;
@@ -3760,7 +3855,7 @@ VIEWS['learn:session'] = function () {
     if (answered) {
       h += `<div class="result-box ${cur.meaningCorrect ? 'ok' : 'bad'}" style="margin-top:12px">
         <div class="result-title">${cur.meaningCorrect ? '정답! 뜻 숙련도가 올라갔어요.' : '아쉬워요. 정답은 “' + esc((cur.options || [])[cur.answerIdx] || word.meaning) + '”예요.'}</div>
-        <div class="tiny muted" style="margin-top:4px">뜻 숙련도 ${word.mScore || 0}% — 뜻 인식과 철자 숙련도는 따로 계산돼요.</div>
+        <div class="tiny muted" style="margin-top:4px">뜻 숙련도 ${word.mScore || 0}% (뜻·철자 따로 계산)</div>
       </div>
       <button class="btn primary block" style="margin-top:14px" data-act="sessMeaningNext">철자 입력으로</button>`;
     }
@@ -3788,7 +3883,7 @@ VIEWS['learn:session'] = function () {
         </div>`;
       if (hintCount > 0) {
         h += `<div class="hint-box">` + hintLines(word, hintCount).map(x => `<div class="hint-item"><span class="hk">${esc(x.k)}</span><span class="hv">${esc(x.v)}</span></div>`).join('') + `</div>
-          <div class="tiny muted" style="margin-top:6px">힌트를 보고 맞히면 ‘힌트 정답’으로 따로 기록되고 다음 복습 주기가 짧아져요.</div>`;
+          <div class="tiny muted" style="margin-top:6px">힌트 정답은 따로 기록 · 다음 복습 주기가 짧아져요.</div>`;
       }
     } else {
       const expected = cur.expected || word.word;
@@ -4130,7 +4225,7 @@ VIEWS['learn:sentences'] = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">SENTENCE LAB</div>
       <h1 class="page-title">문장 분석실</h1>
-      <p class="page-sub">문장을 단어별로 나눠 품사·성분을 제안하고, 직접 고치고, 모르는 단어는 단어장에 담아요.</p>
+      <p class="page-sub">문장을 단어별로 나눠 품사·성분을 제안해요.</p>
     </div></div>`;
   h += `<button class="btn primary block" data-act="newSentence">+ 새 문장 분석하기</button>`;
   if (!list.length) h += `<div class="empty" style="margin-top:12px">아직 분석한 문장이 없어요.</div>`;
@@ -4145,9 +4240,8 @@ VIEWS['learn:sentences'] = function () {
     });
     h += `</div>`;
   }
-  h += `<div class="card" style="margin-top:12px"><div class="card-title">색상 안내</div>
-    <div class="legend-row">${ROLE_LIST.filter(r => r.code !== 'none').map(r => `<span class="legend-swatch role-swatch-${r.code}">${esc(r.label)}</span>`).join('')}</div>
-    <div class="tiny muted" style="margin-top:6px">품사와 문장 성분 후보는 내장 사전과 접미사 규칙으로 자동 제안한 값이에요. 단어를 눌러 언제든 직접 수정할 수 있어요.</div></div>`;
+  h += foldHtml('도움말 · 색상 안내', `<div class="legend-row">${ROLE_LIST.filter(r => r.code !== 'none').map(r => `<span class="legend-swatch role-swatch-${r.code}">${esc(r.label)}</span>`).join('')}</div>
+    <div class="tiny muted" style="margin-top:6px">품사·성분은 내장 사전과 접미사 규칙으로 자동 제안한 후보 · 단어를 눌러 직접 수정.</div>`);
   return h;
 };
 
@@ -4180,10 +4274,10 @@ VIEWS['learn:sentence'] = function () {
   h += `<div class="card">
     <div class="row between"><div class="card-title">단어별 품사 · 문장 성분</div>
       <button class="btn sm ghost" data-act="addToken" data-id="${esc(s.id)}">+ 단어</button></div>
-    <div class="card-sub">단어를 눌러 품사·성분을 바꾸거나, 구절로 합치거나, 단어장에 저장하세요.</div>
     ${sentenceTokensHtml(s, true)}
-    <div class="legend-row">${ROLE_LIST.filter(r => r.code !== 'none').map(r => `<span class="legend-swatch role-swatch-${r.code}">${esc(r.label)}</span>`).join('')}</div>
   </div>`;
+  h += foldHtml('도움말 · 색상 안내', `<div class="legend-row">${ROLE_LIST.filter(r => r.code !== 'none').map(r => `<span class="legend-swatch role-swatch-${r.code}">${esc(r.label)}</span>`).join('')}</div>
+    <div class="tiny muted" style="margin-top:6px">단어를 눌러 품사·성분을 바꾸거나, 구절로 합치거나, 단어장에 저장해요. 후보는 내장 사전과 접미사 규칙으로 자동 제안한 값이에요.</div>`);
   h += `<div class="card">
     <div class="row between"><div class="card-title">핵심 문법 연결</div>
       <button class="btn sm ghost" data-act="addSentenceGrammar" data-id="${esc(s.id)}">+ 연결</button></div>`;
@@ -4196,10 +4290,10 @@ VIEWS['learn:sentence'] = function () {
   }
   h += `</div>`;
   h += `<div class="card">
-    <div class="grammar-block"><div class="gb-k">응용 문장</div><div class="gb-v">${s.newSentence ? esc(s.newSentence) : '<span class="muted">아직 없어요. 수정에서 추가해 보세요.</span>'}</div></div>
+    ${foldHtml('응용 문장 · 메모 · 출처 · 태그', `<div class="grammar-block"><div class="gb-k">응용 문장</div><div class="gb-v">${s.newSentence ? esc(s.newSentence) : '<span class="muted">아직 없어요. 수정에서 추가해 보세요.</span>'}</div></div>
     <div class="grammar-block"><div class="gb-k">메모</div><div class="gb-v">${s.memo ? esc(s.memo) : '<span class="muted">메모 없음</span>'}</div></div>
     <div class="grammar-block"><div class="gb-k">출처</div><div class="gb-v">${s.source ? esc(s.source) : '<span class="muted">출처 없음</span>'}</div></div>
-    <div class="grammar-block"><div class="gb-k">태그</div><div class="gb-v">${(s.tags || []).length ? esc((s.tags || []).join(', ')) : '<span class="muted">태그 없음</span>'}</div></div>
+    <div class="grammar-block"><div class="gb-k">태그</div><div class="gb-v">${(s.tags || []).length ? esc((s.tags || []).join(', ')) : '<span class="muted">태그 없음</span>'}</div></div>`)}
     <div class="m-actions"><button class="btn danger" data-act="deleteSentence" data-id="${esc(s.id)}">삭제</button></div>
   </div>`;
   return h;
@@ -4463,7 +4557,7 @@ VIEWS['library:grammar'] = function () {
   h += `<div class="page-head" style="margin-top:14px"><div>
       <div class="page-kicker">LIBRARY · GRAMMAR</div>
       <h1 class="page-title">문법</h1>
-      <p class="page-sub">문자와 발음 · 문장 구조 · 기초 문법 — ${all.length}개 개념에 정의·이유·구조·예문 3개·주의점이 들어 있어요.</p>
+      <p class="page-sub">문자와 발음 · 문장 구조 · 기초 문법 · ${all.length}개 개념</p>
     </div></div>`;
   h += `<div class="field" style="margin-top:12px"><input type="search" id="gramSearch" data-in="gramSearch" value="${esc(LIB.gramQ)}" placeholder="개념 검색 (예: 관사, 시제, 품사)" aria-label="문법 개념 검색"></div>`;
   h += `<div class="cat-scroll">
@@ -4511,8 +4605,6 @@ VIEWS['library:grammarDetail'] = function () {
     </div></div>`;
   h += `<div class="card">
     <div class="grammar-block"><div class="gb-k">정의</div><div class="gb-v">${esc(g.definition)}</div></div>
-    <div class="grammar-block"><div class="gb-k">사용 이유</div><div class="gb-v">${esc(g.why)}</div></div>
-    <div class="grammar-block"><div class="gb-k">기본 구조</div><div class="gb-v struct">${esc(g.structure)}</div></div>
   </div>`;
   h += `<div class="card">
     <div class="row between"><div class="gb-k" style="margin:0">예문 3개</div></div>
@@ -4521,16 +4613,18 @@ VIEWS['library:grammarDetail'] = function () {
       <div class="ex-ko">${esc(ex.ko)}</div>
     </div>`).join('')}
   </div>`;
-  h += `<div class="card">
-    <div class="grammar-block"><div class="gb-k">자주 틀리는 부분</div><div class="gb-v">${esc(g.pitfalls || '')}</div></div>
+  const whyStruct = `<div class="grammar-block"><div class="gb-k">사용 이유</div><div class="gb-v">${esc(g.why)}</div></div>
+    <div class="grammar-block"><div class="gb-k">기본 구조</div><div class="gb-v struct">${esc(g.structure)}</div></div>`;
+  h += foldHtml('사용 이유 · 기본 구조', whyStruct, { cls: 'fold-card' });
+  const pitMemo = `<div class="grammar-block"><div class="gb-k">자주 틀리는 부분</div><div class="gb-v">${esc(g.pitfalls || '')}</div></div>
     <div class="grammar-block"><div class="gb-k">개인 메모</div>
       <textarea id="gramMemo" rows="3" data-in="gramMemo" data-id="${esc(g.id)}" placeholder="이 개념에 대한 나만의 메모를 적어 두세요.">${esc(g.memo || '')}</textarea>
-      <div class="f-hint">메모는 입력하는 즉시 저장돼요.</div>
-    </div>
-  </div>`;
+      <div class="f-hint">입력하면 즉시 저장돼요.</div>
+    </div>`;
+  h += foldHtml('자주 틀리는 부분 · 개인 메모', pitMemo, { cls: 'fold-card' });
   h += `<div class="row" style="margin-top:12px;gap:8px">
-      ${prev ? `<button class="btn grow" data-act="openGrammar" data-id="${esc(prev.id)}">← ${esc(prev.title)}</button>` : ''}
-      ${next ? `<button class="btn grow" data-act="openGrammar" data-id="${esc(next.id)}">${esc(next.title)} →</button>` : ''}
+      ${prev ? `<button class="btn grow" style="min-width:0;white-space:normal;overflow-wrap:anywhere" data-act="openGrammar" data-id="${esc(prev.id)}">← ${esc(prev.title)}</button>` : ''}
+      ${next ? `<button class="btn grow" style="min-width:0;white-space:normal;overflow-wrap:anywhere" data-act="openGrammar" data-id="${esc(next.id)}">${esc(next.title)} →</button>` : ''}
     </div>
     <div class="tiny muted" style="margin-top:10px;text-align:center">${idx + 1} / ${list.length} 개념</div>`;
   return h;
@@ -4846,9 +4940,9 @@ function parseBulkWords(text, defCat) {
   return items;
 }
 ACT.openBulkAdd = () => {
-  openModal('단어 일괄 등록', `<div class="m-intro">한 줄에 단어 하나씩 붙여넣으세요. 쉼표(CSV) · 탭 · “단어 - 뜻” 형식을 모두 읽어요.</div>
-    <div class="notice" style="margin-bottom:12px">형식: <b>단어, 뜻, 품사, 발음기호, 분류</b> (뒤 항목은 생략 가능)<br>예: <code>ephemeral, 순간적인, adj., /ɪˈfemərəl/, 편입</code></div>
-    <div class="field"><label class="f-label">텍스트 파일 불러오기 (선택)</label><input type="file" id="bulkFile" accept=".txt,.csv,text/plain,text/csv"></div>
+  openModal('단어 일괄 등록', `<div class="m-intro">한 줄에 단어 하나씩 (CSV · 탭 · 단어 - 뜻)</div>
+    ${foldHtml('형식 보기', '<div class="tiny muted">단어, 뜻, 품사, 발음기호, 분류 (뒤 항목 생략 가능)<br>예: ephemeral, 순간적인, adj., /ɪˈfemərəl/, 편입</div>')}
+    <div class="field" style="margin-top:10px"><label class="f-label">텍스트 파일 불러오기 (선택)</label><input type="file" id="bulkFile" accept=".txt,.csv,text/plain,text/csv"></div>
     <div class="field"><label class="f-label">붙여넣기<span class="req">*</span></label><textarea id="bulkText" rows="8" placeholder="ephemeral, 순간적인, adj., /ɪˈfemərəl/, 편입&#10;ubiquitous, 어디에나 있는, adj., /juːˈbɪkwɪtəs/, 편입&#10;resilience - 회복탄력성"></textarea></div>
     <div class="field"><label class="f-label">분류가 없는 단어의 기본 분류</label><select id="bulkCat">${CATEGORIES.map(c => `<option value="${c}" ${c === '오답' ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
     <div class="m-actions"><button class="btn" data-act="closeModal">취소</button>
@@ -4929,7 +5023,7 @@ VIEWS['library:quotes'] = function () {
   h += `<div class="page-head" style="margin-top:14px"><div>
       <div class="page-kicker">LIBRARY · QUOTES</div>
       <h1 class="page-title">명언</h1>
-      <p class="page-sub">원문·번역·이유·생각을 함께 모으고, 빈칸·문장 배열·번역 복원 문제로 바꿔 풀어요.</p>
+      <p class="page-sub">모으고, 문제로 바꿔 풀어요.</p>
     </div>
     <button class="btn sm primary" data-act="addQuote">+ 명언</button></div>`;
   h += `<div class="field" style="margin-top:12px"><input type="search" id="quoteSearch" data-in="quoteSearch" value="${esc(LIB.quoteQ)}" placeholder="원문·저자·태그 검색" aria-label="명언 검색"></div>`;
@@ -4973,13 +5067,10 @@ VIEWS['library:quoteDetail'] = function () {
     <div class="quote-trans" style="margin-top:8px;font-size:15px">${esc(q.translation || '번역 미입력')}</div>
     ${(q.tags || []).length ? `<div class="pill-row">${q.tags.map(t => `<span class="chip goldsoft">${esc(t)}</span>`).join('')}</div>` : ''}
   </div>`;
-  h += `<div class="card">
-    <div class="grammar-block"><div class="gb-k">이 말을 고른 이유</div><div class="gb-v">${q.reason ? esc(q.reason) : '<span class="muted">아직 없어요</span>'}</div></div>
-    <div class="grammar-block"><div class="gb-k">내 생각</div><div class="gb-v">${q.thought ? esc(q.thought) : '<span class="muted">아직 없어요</span>'}</div></div>
-  </div>`;
+  h += foldHtml('이 말을 고른 이유 · 내 생각', `<div class="grammar-block"><div class="gb-k">이 말을 고른 이유</div><div class="gb-v">${q.reason ? esc(q.reason) : '<span class="muted">아직 없어요</span>'}</div></div>
+    <div class="grammar-block"><div class="gb-k">내 생각</div><div class="gb-v">${q.thought ? esc(q.thought) : '<span class="muted">아직 없어요</span>'}</div></div>`, { cls: 'fold-card' });
   h += `<div class="card">
     <div class="card-title">핵심 단어 → 단어장</div>
-    <div class="card-sub">단어를 누르면 단어장에 저장하거나, 이미 있으면 단어 상세로 이동해요.</div>
     <div class="pill-row">${(q.keywords || []).map(k => {
       const exists = findWordByWord(k);
       return `<button class="tap-chip" style="min-height:38px;padding:0 12px;font-size:13px" data-act="quoteKeyword" data-w="${esc(k)}">${esc(k)}${exists ? ' ✓' : ' +'}</button>`;
@@ -4996,7 +5087,7 @@ VIEWS['library:quoteDetail'] = function () {
   h += `</div>`;
   h += `<div class="card">
     <div class="card-title">자동 문제 변환 3종</div>
-    <div class="card-sub">${q.quizCount ? `지금까지 ${q.quizCount}번 풀었어요` : '아직 풀어 보지 않았어요'} · 같은 문장으로 세 가지 방식을 모두 연습할 수 있어요.</div>
+    <div class="card-sub">${q.quizCount ? `지금까지 ${q.quizCount}번 풀었어요` : '아직 풀어 보지 않았어요'}</div>
     <div class="row" style="margin-top:10px;gap:8px">
       <button class="btn soft grow" data-act="quoteQuizStart" data-kind="fill">빈칸 채우기</button>
       <button class="btn soft grow" data-act="quoteQuizStart" data-kind="arrange">문장 배열</button>
@@ -5302,7 +5393,7 @@ VIEWS['library:songs'] = function () {
   h += `<div class="page-head" style="margin-top:14px"><div>
       <div class="page-kicker">LIBRARY · SONGS</div>
       <h1 class="page-title">팝송</h1>
-      <p class="page-sub">가사를 직접 옮겨 적고 줄별 번역·단어 저장·문법 분석·문제 4종으로 익혀요.</p>
+      <p class="page-sub">가사를 직접 옮겨 적고 문제 4종으로 익혀요.</p>
     </div>
     <button class="btn sm primary" data-act="addSong">+ 팝송</button></div>`;
   h += `<div class="field" style="margin-top:12px"><input type="search" id="songSearch" data-in="songSearch" value="${esc(LIB.songQ)}" placeholder="곡·가수 검색" aria-label="팝송 검색"></div>`;
@@ -5366,7 +5457,8 @@ VIEWS['library:songDetail'] = function () {
       ${sg.audioLink ? `<a class="btn sm soft" href="${esc(sg.audioLink)}" target="_blank" rel="noopener">음원 링크 열기</a>` : '<span class="chip muted">음원 링크 없음</span>'}
       <button class="btn sm" data-act="songSingAdd" data-id="${esc(sg.id)}">따라 부르기 1회 기록</button>
     </div>
-    <div class="notice" style="margin-top:12px">가사는 저작권 보호를 위해 기본으로 비워 두었어요. 직접 듣고 옮겨 적은 가사만 이 기기에 저장돼요.</div>
+    <div class="tiny muted" style="margin-top:12px">저작권 보호를 위해 가사는 기본 비움 · 직접 적은 가사만 이 기기에 저장</div>
+    ${foldHtml('안내', '<div class="tiny muted">가사는 저작권 보호를 위해 기본으로 비워 두었어요. 직접 듣고 옮겨 적은 가사만 이 기기에 저장돼요.</div>')}
   </div>`;
 
   h += `<div class="card">
@@ -5374,7 +5466,7 @@ VIEWS['library:songDetail'] = function () {
       <div class="row" style="gap:4px">
         <button class="btn sm" data-act="editLyrics" data-id="${esc(sg.id)}">${total ? '가사 편집' : '가사 직접 입력'}</button>
       </div></div>
-    <div class="card-sub">가사 단어를 누르면 공통 단어장에 저장할 수 있어요. 줄마다 한국어 번역을 적으면 문제가 풍부해져요.</div>`;
+    <div class="card-sub">가사 단어 탭 → 단어장 저장 · 줄마다 한국어 번역 입력</div>`;
   if (!total) {
     h += `<div class="empty" style="margin-top:10px">아직 가사가 없어요. “가사 직접 입력”으로 가사를 옮겨 적어 주세요.</div>`;
   } else {
@@ -5391,7 +5483,7 @@ VIEWS['library:songDetail'] = function () {
 
   h += `<div class="card">
     <div class="card-title">문제 4종</div>
-    <div class="card-sub">${total ? '가사 한 줄로 네 가지 문제를 만들어요.' : '가사를 입력하면 문제를 만들 수 있어요.'}</div>
+    <div class="card-sub">${total ? '가사 한 줄로 문제 4종' : '가사를 입력하면 열려요'}</div>
     <div class="row" style="margin-top:10px;gap:8px">
       <button class="btn soft grow" data-act="songQuizStart" data-kind="blank" ${total ? '' : 'disabled'}>가사 빈칸</button>
       <button class="btn soft grow" data-act="songQuizStart" data-kind="spell" ${total ? '' : 'disabled'}>철자 입력</button>
@@ -5467,7 +5559,7 @@ function setSongLyrics(sg, raw) {
 }
 ACT.editLyrics = (el) => {
   const sg = S.songs[el.dataset.id]; if (!sg) return;
-  openModal('가사 직접 입력', `<div class="m-intro">한 줄에 가사 한 줄씩 입력하세요. 줄별 번역은 저장 후 곡 화면에서 입력할 수 있어요.</div>
+  openModal('가사 직접 입력', `<div class="m-intro">한 줄에 가사 한 줄씩 · 줄별 번역은 저장 후 곡 화면에서 입력</div>
     <div class="notice warn" style="margin-bottom:12px">가사는 저작권 보호를 위해 기본 제공되지 않아요. 직접 옮겨 적은 내용만 이 기기에 저장돼요.</div>
     <div class="field"><textarea id="lyricsText" rows="10" placeholder="한 줄에 가사 한 줄씩…">${esc(sg.lyrics || (sg.lines || []).map(l => l.en).join('\n'))}</textarea></div>
     <div class="m-actions"><button class="btn" data-act="closeModal">취소</button>
@@ -5762,7 +5854,7 @@ function diaryRootHtml() {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">DIARY</div>
       <h1 class="page-title">영어 일기</h1>
-      <p class="page-sub">원문은 그대로 보존하고, 규칙 기반 검사 결과는 수정본(edited)에만 반영해요.</p>
+      <p class="page-sub">원문 보존 · 규칙 검사 결과는 수정본에만 반영</p>
     </div></div>`;
   h += `<div class="seg seg-3 diary-seg" role="tablist" aria-label="일기 구역">
     <button class="${seg === 'write' ? 'active' : ''}" role="tab" aria-selected="${seg === 'write'}" data-act="diarySeg" data-v="write">쓰기</button>
@@ -5796,7 +5888,6 @@ function diaryWriteSegHtml(date) {
   h += `<div class="card">
     <div class="row between"><label class="f-label" for="diaryOriginal" style="margin:0">영어 원문 (보존)</label><span class="chip goldsoft">원문</span></div>
     <textarea id="diaryOriginal" rows="8" data-in="diaryOriginal" data-date="${esc(date)}" ${SPELL_ATTRS} placeholder="오늘의 영어 일기를 자유롭게 써 보세요. 짧은 두 문장도 좋아요." style="margin-top:8px">${esc(d.original || '')}</textarea>
-    <div class="tiny muted" style="margin-top:8px">원문은 자동으로 덮어쓰지 않아요. 검사 결과를 “적용”하면 수정본에만 반영돼요.</div>
     <div class="row" style="margin-top:12px;gap:8px">
       <button class="btn primary grow" data-act="diaryCheck" data-date="${esc(date)}">규칙 기반 검사</button>
       <button class="btn grow" data-act="diarySave" data-date="${esc(date)}">저장</button>
@@ -5825,7 +5916,7 @@ function diaryCheckSegHtml(date) {
   </div>`;
 
   if (!hasOriginal) {
-    h += `<div class="empty">검사할 원문이 아직 없어요. 쓰기에서 오늘의 영어 일기를 먼저 써 주세요.<div style="margin-top:12px"><button class="btn primary" data-act="diarySeg" data-v="write">쓰기로 가기</button></div></div>`;
+    h += `<div class="empty">검사할 원문이 없어요.<div style="margin-top:12px"><button class="btn primary" data-act="diarySeg" data-v="write">쓰기로 가기</button></div></div>`;
     return h;
   }
   h += `<div class="diary-stat-row" id="diaryStats">
@@ -5845,9 +5936,9 @@ function diaryCheckSegHtml(date) {
     const shown = issues.filter(it => !ignored.has(it.id));
     h += `<div class="card" id="diaryIssues">
       <div class="row between"><div class="card-title">규칙 기반 검사 결과</div><span class="chip ${shown.length ? 'goldsoft' : 'forest'}">후보 ${shown.length}개</span></div>
-      <div class="notice warn" style="margin-top:8px">이 검사는 내장 사전과 규칙만으로 오류 후보를 찾아요. <b>모든 문법을 교정하지는 않으며</b>, 적용 여부는 직접 선택하세요. 원문은 바뀌지 않아요.</div>
+      <div class="notice warn" style="margin-top:8px">내장 사전·규칙 기반 후보만 찾아요 · <b>모든 문법을 교정하지는 않으며</b>, 원문은 그대로예요.</div>
       <div class="tiny muted" style="margin-top:6px">적용 ${applied.size}개 · 무시 ${ignored.size}개 ${ignored.size || applied.size ? '· <button class="btn link" style="min-height:28px;font-size:12px" data-act="diaryResetDecisions" data-date="' + esc(date) + '">결정 되돌리기</button>' : ''}</div>`;
-    if (!shown.length) h += `<div class="empty" style="margin-top:10px">${issues.length ? '남은 후보가 없어요. (무시/적용한 후보 제외)' : '규칙으로 찾은 오류 후보가 없어요. 다만 모든 문법을 검사하는 것은 아니에요.'}</div>`;
+    if (!shown.length) h += `<div class="empty" style="margin-top:10px">${issues.length ? '남은 후보가 없어요. (무시/적용한 후보 제외)' : '규칙으로 찾은 오류 후보가 없어요. 모든 문법을 검사하지는 않아요.'}</div>`;
     else {
       shown.forEach(it => {
         const isApplied = applied.has(it.id);
@@ -5868,13 +5959,12 @@ function diaryCheckSegHtml(date) {
   h += `<div class="card">
     <div class="row between"><label class="f-label" for="diaryEdited" style="margin:0">수정본 (edited)</label><span class="chip">별도 저장</span></div>
     <textarea id="diaryEdited" rows="6" data-in="diaryEdited" data-date="${esc(date)}" ${SPELL_ATTRS} placeholder="원문을 복사하거나 검사 제안을 적용한 수정본이 여기에 저장돼요." style="margin-top:8px">${esc(d.edited || '')}</textarea>
-    <div class="tiny muted" style="margin-top:6px">${(d.edited || '').trim() ? '수정본이 저장되어 있어요. 통계는 수정본 기준이에요.' : '수정본이 비어 있으면 원문 기준으로 통계를 계산해요.'}</div>
     <div class="row" style="margin-top:12px"><button class="btn primary block" data-act="diarySave" data-date="${esc(date)}">저장</button></div>
   </div>`;
 
   h += `<section class="sec">
     <div class="sec-head"><div><div class="sec-title">문장 클릭 → 저장</div>
-      <div class="sec-sub">일기 문장을 누르면 문장 분석실에 저장하거나, 모르는 단어를 단어장에 담을 수 있어요.</div></div></div>`;
+      <div class="sec-sub">문장을 누르면 분석실 · 단어장으로</div></div></div>`;
   if (!sents.length) h += `<div class="empty">영어 원문을 쓰면 문장 목록이 여기에 나타나요.</div>`;
   else {
     sents.forEach((s, i) => {
@@ -5908,11 +5998,11 @@ function diaryListSegHtml() {
           <span class="cd">${c.day}</span><span class="cal-dots">${has ? '<span class="cal-dot"></span>' : ''}</span></button>`;
       }).join('')}
     </div>
-    <div class="tiny muted" style="margin-top:8px">파란 점 = 영어 일기를 남긴 날이에요. 날짜를 누르면 그날 일기를 쓰러 이동해요.</div>
+    <div class="tiny muted" style="margin-top:8px">● 표시 = 일기 남긴 날 · 날짜를 누르면 그날 일기로</div>
   </div>`;
   h += `<section class="sec"><div class="sec-head"><div class="sec-title">과거 일기 <span class="en">History</span></div>
     <span class="small muted">${diaries.length}일</span></div>`;
-  if (!diaries.length) h += `<div class="empty">아직 영어 일기가 없어요. 오늘 한 문장부터 시작해 보세요.</div>`;
+  if (!diaries.length) h += `<div class="empty">아직 영어 일기가 없어요.</div>`;
   else {
     h += `<div class="card flush">`;
     diaries.slice(0, 20).forEach(d => {
@@ -6366,6 +6456,9 @@ function recordChartHtml(dayStats, mode) {
 }
 function fmtKrShort(s) { const d = parseDate(s); return d ? `${d.getMonth() + 1}/${d.getDate()}` : ''; }
 
+const TTS_TEST_DEFAULT = 'Learn it. Understand it. Make it yours.';
+let TTS_TEST_TEXT = null;
+
 VIEWS.record = function () {
   const st = computeStats();
   const days = last7Days().map(d => Object.assign({ d }, daySpellStats(d)));
@@ -6373,13 +6466,15 @@ VIEWS.record = function () {
   const enVoices = TTS.enVoices ? TTS.enVoices() : [];
   const usVoices = TTS.langVoices('en-US');
   const ukVoices = TTS.langVoices('en-GB');
+  const usNow = TTS.pick('en-US');
+  const ukNow = TTS.pick('en-GB');
   const exams = examsArr();
   const pitch = TTS.pitch();
 
   let h = `<div class="page-head"><div>
       <div class="page-kicker">RECORD</div>
       <h1 class="page-title">학습 기록</h1>
-      <p class="page-sub">실제로 푼 기록과 저장된 데이터만으로 계산한 숫자예요. 활동량은 공인 점수로 자동 환산되지 않아요.</p>
+      <p class="page-sub">실제 기록만 계산 · 공인 점수로 자동 환산되지 않아요.</p>
     </div>
   </div>`;
 
@@ -6398,12 +6493,12 @@ VIEWS.record = function () {
 
   h += `<div class="card" style="margin-top:12px">
     <div class="card-title">최근 7일 철자 정답률</div>
-    <div class="card-sub">그날 푼 철자 입력의 정답 비율 (힌트 정답 포함) · 기록 없는 날은 –</div>
+    <div class="card-sub">힌트 정답 포함 · 기록 없는 날 –</div>
     ${recordChartHtml(days, 'pct')}
   </div>`;
   h += `<div class="card">
     <div class="card-title">최근 7일 철자 시험 횟수</div>
-    <div class="card-sub">그날 철자 입력을 시도한 횟수 (재시험 포함)</div>
+    <div class="card-sub">재시험 포함</div>
     ${recordChartHtml(days, 'count')}
   </div>`;
 
@@ -6414,7 +6509,7 @@ VIEWS.record = function () {
       <div class="mbar"><span class="ml">뜻 인식</span><div class="pbar"><i style="width:${Math.round(st.meaningReady / total * 100)}%"></i></div><span class="mv">${st.meaningReady}개</span></div>
       <div class="mbar" style="margin-top:8px"><span class="ml">철자 입력</span><div class="pbar mint"><i style="width:${Math.round(st.spellingReady / total * 100)}%"></i></div><span class="mv">${st.spellingReady}개</span></div>
     </div>
-    <div class="tiny muted" style="margin-top:8px">뜻을 아는 것(뜻 인식 시험)과 철자를 쓸 수 있는 것(철자 입력 시험)은 따로 계산해요. 힌트를 보고 맞힌 철자는 ‘힌트 정답’ ${st.hintCorrect}회로 따로 기록돼요.</div>
+    <div class="tiny muted" style="margin-top:8px">뜻 인식과 철자 입력은 따로 계산 · 힌트 정답 ${st.hintCorrect}회</div>
   </div>`;
 
   h += `<div class="card">
@@ -6430,9 +6525,9 @@ VIEWS.record = function () {
 
   h += `<section class="sec">
     <div class="sec-head"><div><div class="sec-title">모의고사 · 점검 기록 <span class="en">Scores</span></div>
-      <div class="sec-sub">TOEIC·편입·TOEFL 모의고사 점수는 직접 기록한 값이에요. 앱 활동량이 공인 점수로 자동 환산되지는 않아요.</div></div>
+      <div class="sec-sub">직접 기록한 점수 (앱 활동량 자동 환산 없음)</div></div>
       <button class="btn sm soft" data-act="addExam">+ 점수 기록</button></div>`;
-  if (!exams.length) h += `<div class="empty">기록된 점수가 없어요. 모의고사를 본 뒤 직접 기록해 보세요.</div>`;
+  if (!exams.length) h += `<div class="empty">기록된 점수가 없어요.</div>`;
   else {
     h += `<div class="card flush">`;
     exams.slice(0, 30).forEach(e => {
@@ -6452,23 +6547,35 @@ VIEWS.record = function () {
   h += `</section>`;
 
   h += `<section class="sec">
-    <div class="sec-head"><div><div class="sec-title">발음 듣기 (TTS) <span class="en">Speech</span></div>
-      <div class="sec-sub">기기에 설치된 음성으로 단어·문장을 읽어 줘요. 음성 목록과 품질은 기기·브라우저에 따라 달라요.</div></div></div>
+    <div class="sec-head"><div><div class="sec-title">발음 듣기 (TTS) <span class="en">Speech</span> <span class="ver-badge" data-ver-badge="record">v${APP_VERSION}</span></div>
+      <div class="sec-sub">기기에 설치된 음성으로 읽어요.</div></div></div>
     <div class="card">
-      <div class="row" style="gap:6px">
+      <div class="tts-now-box">
+        <div class="tts-now-row">
+          <span class="tts-now-k">미국식</span>
+          <span class="tts-now-v" data-tts-current="us">현재: ${esc(ttsVoiceLabel(usNow))}</span>
+          <button class="btn sm soft" data-act="ttsNextVoice" data-lang="en-US" aria-label="미국식 다른 목소리로 변경">다른 목소리로 변경</button>
+        </div>
+        <div class="tts-now-row">
+          <span class="tts-now-k">영국식</span>
+          <span class="tts-now-v" data-tts-current="uk">현재: ${esc(ttsVoiceLabel(ukNow))}</span>
+          <button class="btn sm soft" data-act="ttsNextVoice" data-lang="en-GB" aria-label="영국식 다른 목소리로 변경">다른 목소리로 변경</button>
+        </div>
+      </div>
+      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
         <span class="chip ${usVoices.length ? 'soft' : 'muted'}">미국식 음성 ${usVoices.length}개</span>
         <span class="chip ${ukVoices.length ? 'soft' : 'muted'}">영국식 음성 ${ukVoices.length}개</span>
         <span class="chip muted">전체 영어 음성 ${enVoices.length}개</span>
         <button class="btn sm ghost" data-act="ttsRefresh">음성 새로고침</button>
       </div>
       ${!('speechSynthesis' in window) ? `<div class="notice danger" style="margin-top:10px">이 환경에서는 음성 읽기(SpeechSynthesis)를 지원하지 않아요.</div>` : ''}
-      ${'speechSynthesis' in window && !enVoices.length ? `<div class="notice warn" style="margin-top:10px">영어 음성을 아직 불러오지 못했어요. 기기나 브라우저에 영어 TTS 음성이 없으면 재생되지 않을 수 있어요. (앱을 다시 열거나 “음성 새로고침”을 눌러 보세요.)</div>` : ''}
+      ${'speechSynthesis' in window && !enVoices.length ? `<div class="notice warn" style="margin-top:10px">영어 음성을 아직 불러오지 못했어요. “음성 새로고침”을 눌러 보세요.</div>` : ''}
       <div class="field" style="margin-top:12px"><label class="f-label" for="ttsUS">미국식 음성 선택</label>
-        <select id="ttsUS" data-ch="ttsVoiceUS"><option value="">기본 (자동 선택 · 밝은 음성 우선)</option>
+        <select id="ttsUS" data-ch="ttsVoiceUS"><option value="">자동 (밝은 음성 우선)</option>
           ${TTS.enVoices().map(v => `<option value="${esc(v.voiceURI || v.name)}" ${sameVoice(v, S.settings.voiceUS) ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
         </select></div>
       <div class="field"><label class="f-label" for="ttsUK">영국식 음성 선택</label>
-        <select id="ttsUK" data-ch="ttsVoiceUK"><option value="">기본 (자동 선택 · 밝은 음성 우선)</option>
+        <select id="ttsUK" data-ch="ttsVoiceUK"><option value="">자동 (밝은 음성 우선)</option>
           ${TTS.enVoices().map(v => `<option value="${esc(v.voiceURI || v.name)}" ${sameVoice(v, S.settings.voiceUK) ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
         </select></div>
       <div class="form-grid">
@@ -6484,17 +6591,16 @@ VIEWS.record = function () {
           ${ttsPitchPresetsHtml(pitch, 'ttsPitchPreset')}
           <button class="btn sm soft" data-act="ttsTestPlay" data-lang="en-US">▶ 테스트 재생</button>
         </div>
-        <div class="tiny muted" style="margin-top:6px">기본 1.18(밝고 젊은 톤) · 낮은 톤은 무섭게 들릴 수 있어요. 기계음 음성은 자동 선택에서 건너뛰어요.</div>
+        <div class="tiny muted" style="margin-top:6px">iOS 일부 음성은 톤 슬라이더가 무시될 수 있어요. 목소리를 바꿔 보세요.</div>
       </div>
       <div class="tts-test">
         <label class="f-label" for="ttsTest">테스트 문장</label>
-        <input type="text" id="ttsTest" value="Learn it. Understand it. Make it yours." placeholder="읽어 줄 영어 단어나 문장">
+        <input type="text" id="ttsTest" data-in="ttsTestText" value="${esc(TTS_TEST_TEXT != null ? TTS_TEST_TEXT : TTS_TEST_DEFAULT)}" placeholder="읽어 줄 영어 단어나 문장">
         <div class="row" style="margin-top:8px;gap:8px">
           <button class="btn sm soft grow" data-act="ttsTestPlay" data-lang="en-US">미국식 재생</button>
           <button class="btn sm soft grow" data-act="ttsTestPlay" data-lang="en-GB">영국식 재생</button>
         </div>
       </div>
-      <div class="tiny muted" style="margin-top:8px">단어 상세·문장 분석실·예문·일기 등에 있는 US/UK 버튼도 이 설정을 따라요.</div>
     </div>
   </section>`;
 
@@ -6521,6 +6627,24 @@ ACT.ttsPitchPreset = (el) => {
   toast(`톤(음높이) ${v.toFixed(2)}로 설정했어요.`);
 };
 ACT.ttsRefresh = () => { TTS.refresh(); render(); toast('음성 목록을 다시 불러왔어요.'); };
+INPUT.ttsTestText = (el) => { TTS_TEST_TEXT = el.value; };
+ACT.ttsNextVoice = (el) => {
+  const lang = el.dataset.lang === 'en-GB' ? 'en-GB' : 'en-US';
+  const list = ttsUsableVoices(lang);
+  if (!list.length) { toast('영어 음성이 없어요. “음성 새로고침”을 눌러 보세요.'); return; }
+  const cur = TTS.pick(lang);
+  const idx = cur ? list.findIndex(v => v.voiceURI === cur.voiceURI || v.name === cur.name) : -1;
+  const next = list[(idx + 1) % list.length];
+  const key = next.voiceURI || next.name;
+  if (lang === 'en-GB') S.settings.voiceUK = key; else S.settings.voiceUS = key;
+  save('settings');
+  const inp = document.getElementById('ttsTest');
+  if (inp) TTS_TEST_TEXT = inp.value;
+  render();
+  const text = String(TTS_TEST_TEXT || '').trim() || TTS_TEST_DEFAULT;
+  TTS.speak(text, { lang });
+  toast(`다른 목소리: ${ttsVoiceLabel(next)}`);
+};
 ACT.ttsTestPlay = (el) => {
   const inp = document.getElementById('ttsTest');
   const text = inp ? inp.value.trim() : '';
@@ -6589,7 +6713,7 @@ ACT.openSettings = () => {
     </div>
     <div class="set-block">
       <h3>학습 데이터 위치</h3>
-      <div class="set-desc">모든 데이터는 이 기기의 localStorage(ea_*)와 IndexedDB(english_alive_db, 앨범 이미지·음성 녹음)에만 저장돼요. 서버·계정·클라우드 동기화는 없으며 다른 기기와 자동으로 동기화되지 않아요.</div>
+      <div class="set-desc">이 기기의 localStorage(ea_*)·IndexedDB에만 저장 · 서버·계정·클라우드 동기화 없음.</div>
       <div class="row" style="margin-top:10px;gap:8px">
         <button class="btn soft grow" data-act="exportBackup">JSON 백업 (이미지 · 녹음 포함)</button>
         <button class="btn soft grow" data-act="importBackupPick">JSON 복원</button>
@@ -6602,10 +6726,10 @@ ACT.openSettings = () => {
     </div>
     <div class="set-block">
       <h3>초기화</h3>
-      <div class="set-desc">단어·문법·명언·팝송·일기·학습 기록·이미지·발음 학습 데이터·음성 녹음까지 모두 지우고 처음 상태로 되돌려요. 되돌릴 수 없어요.</div>
+      <div class="set-desc">단어·기록·이미지·녹음까지 모두 지우고 처음 상태로 되돌려요. 되돌릴 수 없어요.</div>
       <div class="row" style="margin-top:10px"><button class="btn danger" data-act="resetAll">모든 데이터 초기화</button></div>
     </div>
-    <div class="tiny muted">ENGLISH ALIVE · 기기 로컬 저장 전용 · v${APP_VERSION}</div>`, { wide: true, after: () => {
+    <div class="tiny muted">ENGLISH ALIVE · 기기 로컬 저장 전용 · <span class="ver-badge" data-ver-badge="settings">v${APP_VERSION}</span></div>`, { wide: true, after: () => {
       const rf = document.getElementById('restoreFile');
       if (rf) rf.addEventListener('change', () => {
         const f = (rf.files || [])[0];
@@ -7604,21 +7728,26 @@ function accTtsControlsHtml(compact) {
   const repeats = [1, 3, 5];
   return `<div class="acc-block gold">
     <div class="row between" style="gap:8px;flex-wrap:wrap">
-      <div><h3 style="margin:0">음성 재생 설정 (SpeechSynthesis)</h3>
+      <div><h3 style="margin:0">음성 재생 설정 <span class="ver-badge" data-ver-badge="accent">v${APP_VERSION}</span></h3>
         <div class="acc-sub" id="accSpeakNow">${ACC_SPEAK.playing ? '재생 중…' : '대기 중'}</div></div>
       <button class="btn sm danger" data-act="accStop">■ 정지</button>
     </div>
-    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
-      <span class="acc-chip ${info.isUK ? 'uk' : 'gold'}">${info.isUK ? '영국식 음성 사용 중' : (info.ok ? '대체 영어 음성 사용 중' : 'TTS 미지원')}</span>
-      <span class="acc-chip">현재 음성: ${esc(info.name)}${info.lang ? ' (' + esc(info.lang) + ')' : ''}</span>
-      <span class="acc-chip">영국식 음성 ${info.ukCount}개 · 영어 음성 ${info.count}개</span>
-      <button class="btn sm ghost" data-act="accTtsRefresh">음성 새로고침</button>
+    <div class="tts-now-box">
+      <div class="tts-now-row">
+        <span class="tts-now-v" data-tts-current="acc">현재: ${esc(info.name)}${info.lang ? ' (' + esc(info.lang) + ')' : ''}</span>
+        <button class="btn sm soft" data-act="accTtsNextVoice" aria-label="다른 목소리로 변경">다른 목소리로 변경</button>
+      </div>
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+        <span class="acc-chip ${info.isUK ? 'uk' : 'gold'}">${info.isUK ? '영국식 음성' : (info.ok ? '대체 영어 음성' : 'TTS 미지원')}</span>
+        <span class="acc-chip">영국식 ${info.ukCount}개 · 영어 ${info.count}개</span>
+        <button class="btn sm ghost" data-act="accTtsRefresh">음성 새로고침</button>
+      </div>
     </div>
     ${!info.ok ? `<div class="notice danger" style="margin-top:8px">이 환경에서는 SpeechSynthesis 음성 읽기를 지원하지 않아요.</div>` : ''}
-    ${info.ok && !info.isUK ? `<div class="notice warn" style="margin-top:8px">영국식(en-GB) 음성을 찾지 못해 사용 가능한 영어 음성을 쓰고 있어요. 아래에서 원하는 영어 음성을 고를 수 있어요.</div>` : ''}
+    ${info.ok && !info.isUK ? `<div class="notice warn" style="margin-top:8px">영국식(en-GB) 음성이 없어 다른 영어 음성을 써요.</div>` : ''}
     <div class="field" style="margin-top:8px"><label class="f-label" for="accVoiceSel">사용할 영어 음성</label>
       <select id="accVoiceSel" data-ch="accVoice" style="min-height:44px">
-        <option value="">자동 (en-GB 우선 → 가능한 영어 음성)</option>
+        <option value="">자동 (en-GB 우선)</option>
         ${list.map(v => `<option value="${esc(v.voiceURI || v.name)}" ${(info.voiceURI && (v.voiceURI === info.voiceURI || v.name === info.voiceURI)) ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
       </select></div>
     <div class="acc-speed">
@@ -7637,11 +7766,30 @@ function accTtsControlsHtml(compact) {
         ${ttsPitchPresetsHtml(pitch, 'accTtsPitchPreset')}
         <button class="btn sm soft" data-act="accTtsTestPlay">▶ 테스트 재생</button>
       </div>
-      <div class="tiny muted" style="margin-top:4px">기본 1.18(밝고 젊은 톤) · 기계음·괴기 음성은 자동 선택에서 건너뛰어요.</div>
+      <div class="tiny muted" style="margin-top:4px">iOS 일부 음성은 톤 슬라이더가 무시될 수 있어요. 목소리를 바꿔 보세요.</div>
     </div>
-    <div class="acc-graph-note">※ 기본 TTS는 영국식×러시아식 혼합 억양을 재현하지 않습니다. 혼합 억양은 억양 그래프와 F·G·H 지침으로 따로 연습해요.</div>
+    <div class="acc-graph-note">※ 기본 TTS는 영국식×러시아식 혼합 억양을 재현하지 않습니다.</div>
   </div>`;
 }
+ACT.accTtsNextVoice = () => {
+  const list = ttsUsableVoices('en-GB');
+  if (!list.length) { toast('영어 음성이 없어요. “음성 새로고침”을 눌러 보세요.'); return; }
+  const cur = accentPickVoice();
+  const idx = cur ? list.findIndex(v => v.voiceURI === cur.voiceURI || v.name === cur.name) : -1;
+  const next = list[(idx + 1) % list.length];
+  ACCENT.settings.voiceURI = next.voiceURI || next.name;
+  accentSave('settings');
+  const openFold = !!document.querySelector('details.acc-tts-fold[open]');
+  const y = window.scrollY;
+  render();
+  if (openFold) {
+    const d = document.querySelector('details.acc-tts-fold');
+    if (d) d.open = true;
+    try { window.scrollTo(0, y); } catch (e) {}
+  }
+  accentSpeak('Learn it. Understand it. Make it yours.', { voice: next });
+  toast(`다른 목소리: ${ttsVoiceLabel(next)}`);
+};
 ACT.accTtsRate = (el) => { ACCENT.settings.rate = clamp(Number(el.dataset.v) || 0.9, 0.6, 1.2); accentSave('settings'); render(); toast(`재생 속도 ${ACCENT.settings.rate}x`); };
 ACT.accTtsRepeat = (el) => { ACCENT.settings.repeat = clamp(parseInt(el.dataset.v, 10) || 1, 1, 5); accentSave('settings'); render(); toast(`반복 ${ACCENT.settings.repeat}회`); };
 ACT.accTtsRefresh = () => { TTS.refresh(); render(); toast('음성 목록을 새로고침했어요.'); };
@@ -7685,7 +7833,7 @@ VIEWS['atoday:days'] = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · TODAY</div>
       <h1 class="page-title">DAY 선택</h1>
-      <p class="page-sub">14일 커리큘럼 · 이전 DAY도 자유롭게 다시 열어볼 수 있어요. 나만의 DAY를 추가·수정할 수도 있어요.</p>
+      <p class="page-sub">14일 커리큘럼 · 이전 DAY 자유 이동 · 새 DAY 추가</p>
     </div></div>`;
   h += `<button class="btn primary block" data-act="accNewDay">+ 새 DAY 추가</button>`;
   h += `<div class="acc-day-list">`;
@@ -7707,7 +7855,7 @@ ACT.accOpenDay = (el) => accentOpenDay(el.dataset.id);
 function accRecordingWidgetHtml(targetType, targetId, label, recs) {
   let h = `<div class="acc-block gold">
     <h3>개인 녹음 · 메모</h3>
-    <div class="acc-sub">MediaRecorder로 녹음하면 IndexedDB(영어 녹음 저장소)에 저장돼요. 마이크 권한이 거부되거나 지원되지 않는 환경에서는 <b>음성 파일 업로드</b>로 대신 저장할 수 있어요.</div>
+    <div class="acc-sub">IndexedDB에 저장 · 마이크가 안 되면 파일 업로드</div>
     <div class="acc-mini-btns">
       <button class="btn sm soft" data-act="accRecToggle" data-tt="${esc(targetType)}" data-tid="${esc(targetId)}" data-label="${esc(label)}" data-acc-rec-toggle="1">● 녹음 시작</button>
       <button class="btn sm" data-act="accRecUploadPick" data-tt="${esc(targetType)}" data-tid="${esc(targetId)}" data-label="${esc(label)}">음성 파일 업로드</button>
@@ -7780,7 +7928,7 @@ VIEWS.atoday = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · TODAY</div>
       <h1 class="page-title">DAY ${accDay3(ls.day)} — ${esc(ls.title)}</h1>
-      <p class="page-sub">${esc(ls.theme || '')} · 오늘의 학습 진행률 ${p.done}/${p.total} (${p.pct}%)</p>
+      <p class="page-sub">${esc(ls.theme || '')} · ${p.done}/${p.total} (${p.pct}%)</p>
     </div>
     <div class="row nowrap">
       <button class="icon-btn" data-act="accEditDay" data-id="${esc(ls.id)}" aria-label="DAY 수정">
@@ -7789,8 +7937,7 @@ VIEWS.atoday = function () {
     </div></div>`;
 
   h += `<div class="acc-block gold">
-    <div class="row between" style="gap:8px"><div><h3 style="margin:0">현재 DAY 진행률</h3>
-      <div class="acc-sub">8항목 체크리스트 · 체크한 만큼 실제 진행률이 계산돼요.</div></div>
+    <div class="row between" style="gap:8px"><h3 style="margin:0">현재 DAY 진행률</h3>
       <span class="acc-chip ${p.pct >= 100 ? 'done' : 'gold'}">${p.done}/${p.total} · ${p.pct}%</span></div>
     <div class="acc-progress"><div class="acc-progress-bar"><i style="width:${p.pct}%"></i></div><span class="acc-progress-num">${p.pct}%</span></div>
     <div class="acc-mini-btns">
@@ -7798,18 +7945,14 @@ VIEWS.atoday = function () {
       <button class="btn sm" data-act="accPlayDayAll" data-id="${esc(ls.id)}">▶ 실전 문장 5개 순차 재생</button>
       <button class="btn sm danger" data-act="accStop">■ 정지</button>
     </div>
-    <div class="row" style="gap:6px;margin-top:8px">
-      ${prev ? `<button class="btn sm grow" data-act="accOpenDay" data-id="${esc(prev.id)}">← DAY ${accDay3(prev.day)}</button>` : ''}
-      ${next ? `<button class="btn sm grow" data-act="accOpenDay" data-id="${esc(next.id)}">DAY ${accDay3(next.day)} →</button>` : ''}
-    </div>
   </div>`;
 
   const tinfo = accentVoiceInfo();
-  h += `<details class="acc-details acc-tts-fold"><summary>음성 재생 설정 · ${esc(tinfo.name)} · ${Number(ACCENT.settings.rate)}x · ${Number(ACCENT.settings.repeat)}회</summary><div style="margin-top:8px">${accTtsControlsHtml()}</div></details>`;
+  h += `<details class="acc-details acc-tts-fold"><summary>음성 설정 · 현재 ${esc(tinfo.name)}${tinfo.lang ? ' (' + esc(tinfo.lang) + ')' : ''} · ${Number(ACCENT.settings.rate)}x · ${Number(ACCENT.settings.repeat)}회</summary><div style="margin-top:8px">${accTtsControlsHtml()}</div></details>`;
 
   // focus IPA
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">집중 발음 기호 <span class="en">Focus IPA</span></div>
-      <div class="sec-sub">오늘 집중해서 연습할 영국식 IPA ${(ls.focusIpa || []).length}개 — 누르면 조음 연구실 상세로 이동해요.</div></div></div>
+      <div class="sec-sub">오늘 집중 IPA ${(ls.focusIpa || []).length}개</div></div></div>
     <div class="acc-phon-grid">`;
   (ls.focusIpa || []).forEach(ipa => {
     const ph = Object.values(ACCENT.phonemes).find(x => x.ipa === ipa);
@@ -7821,7 +7964,7 @@ VIEWS.atoday = function () {
 
   // practice words 7
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">오늘의 단어 7개 <span class="en">Words</span></div>
-      <div class="sec-sub">영국식 IPA로 소리 내어 읽고, 모르는 단어는 기존 ENGLISH ALIVE 단어장에 바로 담아요.</div></div></div>`;
+      <div class="sec-sub">IPA로 소리 내고, 단어장에 바로 담아요</div></div></div>`;
   if (!(ls.words || []).length) h += `<div class="empty">등록된 연습 단어가 없어요. “DAY 수정”에서 추가해 보세요.</div>`;
   else {
     h += `<div class="acc-tok-table">` + ls.words.map((w, i) => `<div class="acc-tok-row">
@@ -7837,8 +7980,10 @@ VIEWS.atoday = function () {
 
   // sentences
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">실전 문장 <span class="en">Sentences</span></div>
-      <div class="sec-sub">A 영어 문장(강세 Gold) → B 영국식 IPA(탭하면 영어 원문 TTS) → C 한국어 → D 억양 그래프 → E 단어 설계 → F 영국식 → G 러시아식 참고 → H 연기 지침</div></div>
-      <button class="btn sm soft" data-act="accNewSentence" data-ctx="day:${esc(ls.id)}">+ 문장 추가</button></div>`;
+      <div class="sec-sub">A 문장 · B IPA · C 뜻 · D 억양 그래프</div></div>
+      <button class="btn sm soft" data-act="accNewSentence" data-ctx="day:${esc(ls.id)}">+ 문장 추가</button></div>
+    ${foldHtml('카드 구성 A→H 자세히', '<div class="tiny muted">A 영어 문장(강세 Gold) → B 영국식 IPA(탭하면 영어 원문 TTS) → C 한국어 → D 억양 그래프 → E 단어 설계 → F 영국식 → G 러시아식 참고 → H 연기 지침. E·F·G·H는 접혀 있어요.</div>')}
+    <div style="height:8px"></div>`;
   const sents = (ls.sentences || []).map(id => ACCENT.sentences[id]).filter(Boolean);
   if (!sents.length) h += `<div class="empty">문장이 없어요. “문장 추가”로 첫 문장을 넣어 보세요.</div>`;
   else sents.forEach((s, i) => { h += accSentenceCardHtml(s, { no: i + 1 }); });
@@ -7857,7 +8002,7 @@ VIEWS.atoday = function () {
 
   // checklist
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">일일 체크리스트 <span class="en">Checklist</span></div>
-      <div class="sec-sub">직접 확인한 항목만 체크하세요. 진행률은 아래 8개 항목의 실제 체크 수로 계산돼요.</div></div>
+      <div class="sec-sub">직접 확인한 항목만 체크</div></div>
       <span class="acc-chip ${p.pct >= 100 ? 'done' : 'gold'}">${p.done}/${p.total}</span></div><div>`;
   ACC_CHECK_ITEMS.forEach(it => {
     const on = !!(ls.checklist && ls.checklist[it.key]);
@@ -7870,8 +8015,7 @@ VIEWS.atoday = function () {
 
   // memo + recording
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">개인 학습 메모 <span class="en">Memo</span></div></div></div>
-    <div class="acc-block"><textarea class="acc-recall-area" id="accDayNotes" data-in="accDayNotes" data-id="${esc(ls.id)}" rows="3" placeholder="오늘 어려웠던 소리나 느낀 점을 자유롭게 적어 두세요.">${esc(ls.notes || '')}</textarea>
-    <div class="tiny muted" style="margin-top:4px">입력하면 바로 저장돼요.</div></div>
+    <div class="acc-block"><textarea class="acc-recall-area" id="accDayNotes" data-in="accDayNotes" data-id="${esc(ls.id)}" rows="3" placeholder="오늘 어려웠던 소리나 느낀 점을 자유롭게 적어 두세요.">${esc(ls.notes || '')}</textarea></div>
     ${accRecordingWidgetHtml('day', ls.id, 'DAY ' + accDay3(ls.day) + ' — ' + ls.title, recs)}
   </section>`;
 
@@ -7968,7 +8112,7 @@ function accentProfileBodyHtml() {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · PERSONAL STYLE</div>
       <h1 class="page-title">개인 발음 스타일</h1>
-      <p class="page-sub">${esc(p ? p.disclaimer : '')}</p>
+      <p class="page-sub">개인 학습 스타일 · 규칙은 이 기기에 저장</p>
     </div></div>`;
   (p ? p.groups : []).forEach(g => {
     const cls = g.color === 'uk' ? 'uk' : g.color === 'ru' ? 'ru' : 'gold';
@@ -7984,7 +8128,7 @@ function accentProfileBodyHtml() {
       </div>`).join('')}
     </section>`;
   });
-  h += `<div class="acc-graph-note" style="margin-top:12px">※ 이 설정은 정식으로 분류된 혼합 억양이 아니라 개인 학습 스타일이에요. 규칙은 언제든 추가·수정·삭제할 수 있고 이 기기에 저장돼요.</div>`;
+  h += `<div class="acc-graph-note" style="margin-top:12px">※ 이 설정은 정식으로 분류된 혼합 억양이 아니라 개인 학습 스타일이에요.</div>`;
   return h;
 }
 VIEWS['accent:profile'] = accentProfileBodyHtml;
@@ -8024,22 +8168,22 @@ function accentIntonationBodyHtml() {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · INTONATION LAB</div>
       <h1 class="page-title">INTONATION LAB</h1>
-      <p class="page-sub">강세와 억양을 직접 설계해요. DAY 문장을 골라 목표 억양 그래프의 음높이·강세·여백을 수정하고 패턴 가이드와 비교해 보세요.</p>
+      <p class="page-sub">강세와 억양을 직접 설계해요.</p>
     </div></div>`;
+  h += foldHtml('사용법', '<div class="tiny muted">DAY 문장을 골라 목표 억양 그래프의 음높이·강세·여백을 수정하고 패턴 가이드와 비교해요. 문장을 누르면 편집 카드가 열려요.</div>');
 
-  h += `<section><div class="sec-title">패턴 가이드 <span class="en">Patterns</span></div><div class="acc-sub">억양 기호의 의미와 쓰는 순간을 정리했어요.</div>`;
+  h += `<section class="sec"><div class="sec-title">패턴 가이드 <span class="en">Patterns</span></div>`;
   ACC_PATTERNS.forEach(pt => {
-    h += `<div class="acc-block gold">
-      <div class="row between" style="gap:8px"><h3 style="margin:0"><span class="acc-gold" style="font-size:17px">${esc(pt.mark)}</span> ${esc(pt.title)}</h3></div>
+    h += `<details class="acc-block gold">
+      <summary><span class="acc-gold" style="font-size:17px">${esc(pt.mark)}</span> <span>${esc(pt.title)}</span> <span class="tiny muted" style="font-weight:500">· 예시 ${esc(pt.ex)}</span></summary>
       <p><b style="color:var(--text)">쓰는 순간</b> · ${esc(pt.use)}</p>
       <p style="margin-top:4px"><b style="color:var(--text)">방법</b> · ${esc(pt.how)}</p>
-      <p style="margin-top:4px"><b class="acc-gold">예시</b> · ${esc(pt.ex)}</p>
-    </div>`;
+    </details>`;
   });
   h += `</section>`;
 
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">문장 억양 편집 <span class="en">Sentences</span></div>
-      <div class="sec-sub">DAY에 연결된 문장이에요. 문장을 누르면 억양 그래프 편집 카드가 열려요.</div></div>
+      <div class="sec-sub">문장을 누르면 억양 그래프 편집 카드</div></div>
       <button class="btn sm soft" data-act="accPlayIntonationList">▶ 목록 순차 재생</button></div>`;
   h += `<div class="acc-tabs"><button class="acc-tab ${ACC_INT_FILTER === 'all' ? 'on' : ''}" data-act="accIntFilter" data-v="all">전체</button>`;
   lessons.forEach(ls => { h += `<button class="acc-tab ${ACC_INT_FILTER === ls.id ? 'on' : ''}" data-act="accIntFilter" data-v="${esc(ls.id)}">DAY ${accDay3(ls.day)}</button>`; });
@@ -8154,12 +8298,12 @@ function accGraphSvg(s, opts) {
 
 function accGraphBlockHtml(s) {
   return `<div class="acc-graph-wrap" data-graph-for="${esc(s.id)}">${accGraphSvg(s)}</div>
-    <div class="acc-graph-legend">
-      <span><i style="background:#E5C07B"></i>Gold 점 = 강세 지점</span>
-      <span><i style="background:#E08A73"></i>Terracotta 곡선 = 목표 억양</span>
-      <span><i style="background:#60A5FA;border-radius:1px"></i>파란 점선 = 여백</span>
+    <div class="acc-graph-legend acc-graph-legend-mini">
+      <span><i style="background:#E5C07B"></i>강세</span>
+      <span><i style="background:#E08A73"></i>목표 억양</span>
+      <span><i style="background:#60A5FA;border-radius:1px"></i>여백</span>
     </div>
-    <div class="acc-graph-note">※ 이 그래프는 실제 음성을 측정한 결과가 아니라 <b>연습용 목표 억양</b>입니다. 단어별 음높이(0~100 상대값)를 직접 고쳐 나만의 억양을 설계하세요.</div>`;
+    <div class="acc-graph-note">연습용 목표 억양 — 실제 음성을 측정한 결과가 아니라 직접 고친 상대 음높이(0~100)예요.</div>`;
 }
 
 function accPitchEditorHtml(s) {
@@ -8220,6 +8364,7 @@ function accSentenceCardHtml(s, opts) {
   opts = opts || {};
   if (!s) return '';
   const no = opts.no != null ? opts.no : null;
+  const toks = s.tokens || [];
   const statusChip = s.status && s.status !== '미학습' ? `<span class="acc-chip gold">${esc(s.status)}</span>` : '';
   let h = `<article class="acc-sent-card gold-edge" data-sent-card="${esc(s.id)}">
     <div class="acc-sent-no">
@@ -8228,21 +8373,27 @@ function accSentenceCardHtml(s, opts) {
     </div>
     <div class="acc-card-label gold"><span class="l">A</span>영어 문장 · 강세(Gold) · 여백(/) · 억양(↗↘→)</div>
     <div class="acc-big-sent">${accSentenceHtml(s.text)}</div>
-    <div class="acc-card-label uk" style="margin-top:12px"><span class="l">B</span>영국식 IPA — 탭하면 이 문장을 영어 음성으로 읽어요</div>
+    <div class="acc-card-label uk" style="margin-top:12px"><span class="l">B</span>영국식 IPA · 탭하면 재생</div>
     <button class="acc-ipa" data-act="accSpeakIpa" data-id="${esc(s.id)}" aria-label="IPA 영역: 탭하면 영어 원문을 음성으로 재생">
       /${esc(s.ipa || 'IPA 없음')}/
-      <span class="ipa-tip">▶ IPA가 아니라 연결된 영어 원문 “${esc(accTrunc(s.plain, 48))}”을 재생해요</span>
+      <span class="ipa-tip">▶ IPA가 아니라 영어 원문 재생 · “${esc(accTrunc(s.plain, 48))}”</span>
     </button>
     <div class="acc-card-label plain" style="margin-top:12px"><span class="l">C</span>한국어 의미</div>
     <div class="acc-ko">${esc(s.ko || '번역 미입력')}</div>
-    <div class="acc-card-label ru" style="margin-top:14px"><span class="l">D</span>목표 억양 그래프 — Gold 점 = 강세 · Terracotta 곡선 = 목표 억양</div>
+    <div class="acc-card-label ru" style="margin-top:14px"><span class="l">D</span>목표 억양 그래프</div>
     <div id="accGraphBlock_${esc(s.id)}">${accGraphBlockHtml(s)}</div>
     ${opts.noPitchEditor ? '' : accPitchEditorHtml(s)}
-    <div class="acc-card-label gold" style="margin-top:14px"><span class="l">E</span>단어별 발음 설계 — 핵심은 기본, 상세는 펼쳐서</div>
-    ${accTokensHtml(s)}
-    <div class="acc-block uk"><div class="acc-card-label uk"><span class="l">F</span>영국식 발음 요소</div><p>${esc(s.br || '—')}</p></div>
-    <div class="acc-block ru"><div class="acc-card-label ru"><span class="l">G</span>러시아식 참고 요소</div><p>${esc(s.ru || '—')}</p></div>
-    <div class="acc-block gold"><div class="acc-card-label gold"><span class="l">H</span>연기 지침</div><p>${esc(s.act || '—')}</p></div>
+    <details class="acc-details acc-fold-e">
+      <summary>단어 발음 (${toks.length}단어)</summary>
+      <div class="acc-card-label gold" style="margin-top:6px"><span class="l">E</span>단어별 발음 설계</div>
+      ${accTokensHtml(s)}
+    </details>
+    <details class="acc-details acc-fold-fgh">
+      <summary>UK · RU · 연기 팁</summary>
+      <div class="acc-block uk"><div class="acc-card-label uk"><span class="l">F</span>영국식 발음 요소</div><p>${esc(s.br || '—')}</p></div>
+      <div class="acc-block ru"><div class="acc-card-label ru"><span class="l">G</span>러시아식 참고 요소</div><p>${esc(s.ru || '—')}</p></div>
+      <div class="acc-block gold"><div class="acc-card-label gold"><span class="l">H</span>연기 지침</div><p>${esc(s.act || '—')}</p></div>
+    </details>
     ${opts.noActions ? '' : `<div class="acc-mini-btns" style="margin-top:10px">
       <button class="btn sm soft" data-act="accSpeakSentence" data-id="${esc(s.id)}">▶ 전체 문장 재생</button>
       <button class="btn sm danger" data-act="accStop">■ 정지</button>
@@ -8445,7 +8596,7 @@ VIEWS['accent:sentence'] = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · SENTENCE</div>
       <h1 class="page-title" style="font-size:20px">문장 발음 · 억양 카드</h1>
-      <p class="page-sub">IPA 영역을 누르면 영어 원문 TTS가 재생되고, 억양 그래프의 음높이를 직접 고칠 수 있어요.</p>
+      <p class="page-sub">IPA 탭 → 영어 원문 재생 · 그래프 음높이 직접 수정</p>
     </div></div>`;
   h += accSentenceCardHtml(s, {});
   return h;
@@ -8547,13 +8698,12 @@ function accentArticulationBodyHtml() {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · ARTICULATION LAB</div>
       <h1 class="page-title">ARTICULATION LAB</h1>
-      <p class="page-sub">혀와 입술의 발음 연구. 집중 IPA ${focusCount}개(ɑː ɔː ɜː ə æ ɒ əʊ θ ð r w t d k l)를 포함해 영국식 IPA를 조음 위치 도식과 함께 배워요.</p>
+      <p class="page-sub">집중 IPA ${focusCount}개 · 조음 위치 도식</p>
     </div></div>`;
   h += `<div class="acc-tabs">${ACC_ARTIC_CATS.map(c => `<button class="acc-tab ${ACC_ARTIC_CAT === c ? 'on' : ''}" data-act="accArticFilter" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
 
   if (ACC_ARTIC_GUIDES[ACC_ARTIC_CAT]) {
-    h += `<div class="acc-sub" style="margin-top:8px">기호 하나가 아니라 문장 안에서 쓰는 규칙이에요.</div>`;
-    ACC_ARTIC_GUIDES[ACC_ARTIC_CAT].forEach(gd => { h += `<div class="acc-block gold"><h3>${esc(gd.h)}</h3><p>${esc(gd.p)}</p></div>`; });
+    ACC_ARTIC_GUIDES[ACC_ARTIC_CAT].forEach(gd => { h += `<details class="acc-block gold"><summary>${esc(gd.h)}</summary><p>${esc(gd.p)}</p></details>`; });
     return h;
   }
   const list = all.filter(p => {
@@ -8563,7 +8713,7 @@ function accentArticulationBodyHtml() {
   }).sort((a, b) => (b.focus ? 1 : 0) - (a.focus ? 1 : 0) || String(a.ipa).localeCompare(String(b.ipa)));
   if (!list.length) h += `<div class="empty">이 분류에 등록된 IPA가 없어요.</div>`;
   else {
-    h += `<div class="acc-sub" style="margin-top:8px">${ACC_ARTIC_CAT === '전체' ? '집중 15개 IPA' : esc(ACC_ARTIC_CAT)} ${list.length}개 · 카드를 누르면 발음 예시·음성·조음 도식·자주 나는 오류를 볼 수 있어요.</div>`;
+    h += `<div class="acc-sub" style="margin-top:8px">${ACC_ARTIC_CAT === '전체' ? '집중 IPA' : esc(ACC_ARTIC_CAT)} ${list.length}개 · 카드를 누르면 상세</div>`;
     h += `<div class="acc-phon-grid">` + list.map(p => `<button class="acc-phon-card ${p.focus ? 'focus' : ''}" data-act="accOpenPhoneme" data-id="${esc(p.id)}">
       <span class="ipa">${esc(p.ipa)}</span><span class="word">${esc(p.word)}</span></button>`).join('') + `</div>`;
   }
@@ -8603,7 +8753,7 @@ VIEWS['accent:phoneme'] = function () {
 
   h += `<div class="acc-block uk"><h3>발음 기관의 간단한 도식</h3>
     <div class="acc-diagram-wrap">${accArticSvg(p)}</div>
-    <div class="acc-graph-note">측면 단면 모식도예요. 색: <span class="acc-terra">혀·입술(Terracotta)</span> · <span class="acc-blue">입천장(Blue)</span> · <span class="acc-gold">강조/이동(Gold)</span> · <span style="color:var(--mint)">공기(Mint)</span>.</div>
+    <div class="acc-graph-note">측면 단면 모식도 · <span class="acc-terra">혀·입술</span> / <span class="acc-blue">입천장</span> / <span class="acc-gold">강조·이동</span> / <span style="color:var(--mint)">공기</span></div>
   </div>`;
 
   h += `<div class="acc-kv-grid">
@@ -8615,16 +8765,16 @@ VIEWS['accent:phoneme'] = function () {
     <div class="acc-kv"><div class="k">모음 길이</div><div class="v">${esc(p.length || '—')}</div></div>
   </div>`;
 
-  h += `<div class="acc-block ru"><h3>자주 발생하는 오류</h3>${(p.errors || []).map(e => `<div class="acc-err-item">${esc(e)}</div>`).join('')}</div>`;
-  h += `<div class="acc-block gold"><h3>비슷한 발음과의 차이</h3>${(p.compare || []).map(c => `<div class="acc-err-item"><b class="acc-gold">/${esc(c.ipa)}/</b> — ${esc(c.diff)}</div>`).join('')}</div>`;
-  h += `<div class="acc-block uk"><h3>연습 문장</h3>${(p.practice || []).map(pr => `<div class="acc-rec-item">
+  h += `<details class="acc-block ru"><summary>자주 발생하는 오류</summary>${(p.errors || []).map(e => `<div class="acc-err-item">${esc(e)}</div>`).join('')}</details>`;
+  h += `<details class="acc-block gold"><summary>비슷한 발음과의 차이</summary>${(p.compare || []).map(c => `<div class="acc-err-item"><b class="acc-gold">/${esc(c.ipa)}/</b> — ${esc(c.diff)}</div>`).join('')}</details>`;
+  h += `<details class="acc-block uk"><summary>연습 문장</summary>${(p.practice || []).map(pr => `<div class="acc-rec-item">
       <div class="acc-rec-title">${esc(pr.text)}</div><div class="acc-rec-meta">${esc(pr.ko || '')}</div>
       <div class="acc-rec-actions"><button class="btn sm soft" data-act="accSpeakText" data-text="${esc(pr.text)}">▶ 재생</button></div>
-    </div>`).join('')}</div>`;
-  h += `<div class="acc-block"><h3>개인 메모</h3>
+    </div>`).join('')}</details>`;
+  h += `<details class="acc-block"><summary>개인 메모</summary>
     <textarea class="acc-recall-area" id="accPhonMemo" data-in="accPhonMemo" data-id="${esc(p.id)}" rows="3" placeholder="이 소리를 내는 나만의 감각·입 모양·느낀 점을 적어 두세요.">${esc(p.memo || '')}</textarea>
     <div class="tiny muted" style="margin-top:4px">입력하면 바로 저장돼요.</div>
-  </div>`;
+  </details>`;
   h += `<div class="acc-mini-btns" style="margin-top:10px">
     <button class="btn sm soft" data-act="accSpeakWord" data-word="${esc(p.word)}">▶ 예시 단어 듣기</button>
     <button class="btn sm" data-act="accOpenArticulation">← ARTICULATION LAB</button>
@@ -8676,7 +8826,7 @@ VIEWS['accent:monologues'] = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · MONOLOGUE LIBRARY</div>
       <h1 class="page-title">MONOLOGUE LIBRARY</h1>
-      <p class="page-sub">영화 대본을 연구하듯 독백을 읽고, 외우고, 연기하는 보관소. 모든 독백은 직접 쓴 창작 문장이에요.</p>
+      <p class="page-sub">읽고 · 외우고 · 연기하는 보관소 — 직접 쓴 창작 문장</p>
     </div></div>`;
   h += `<button class="btn primary block" data-act="accNewMonologue">+ 새 독백 추가</button>`;
   h += `<div class="acc-tabs" style="margin-top:8px"><button class="acc-tab ${ACC_MO_CAT === '전체' ? 'on' : ''}" data-act="accMoCat" data-v="전체">전체 ${all.length}</button>
@@ -8714,7 +8864,7 @@ function accMoMetaHtml(mo) {
 function accMoReviewHtml(mo) {
   return `<div class="acc-block uk">
     <h3>학습 상태 · 간격 복습 (1 · 3 · 7 · 14 · 30일)</h3>
-    <div class="acc-sub">암기 완료로 바꾸면 1일 뒤 첫 복습이 잡히고, “복습 완료”를 누를 때마다 3 → 7 → 14 → 30일 간격으로 늘어나요. 복습 날짜는 직접 바꿀 수 있어요.</div>
+    <div class="acc-sub">암기 완료 → 1일 뒤 첫 복습, “복습 완료”마다 3 → 7 → 14 → 30일</div>
     <div class="field" style="margin-top:8px"><label class="f-label" for="accMoStatus_${esc(mo.id)}">학습 상태</label>
       <select id="accMoStatus_${esc(mo.id)}" data-ch="accMoStatus" data-id="${esc(mo.id)}" style="min-height:44px">
         ${ACC_STATUSES.map(st => `<option value="${st}" ${mo.status === st ? 'selected' : ''}>${st}</option>`).join('')}
@@ -8735,14 +8885,13 @@ function accMoMemoRecHtml(mo) {
   const recs = accRecsFor('monologue', mo.id);
   return `<div class="acc-block"><h3>개인 감상과 메모</h3>
       <textarea class="acc-recall-area" id="accMoMemo" data-in="accMoMemo" data-id="${esc(mo.id)}" rows="3" placeholder="이 독백에서 느낀 점, 내 화법에 가져올 요소를 적어 두세요.">${esc(mo.memo || '')}</textarea>
-      <div class="tiny muted" style="margin-top:4px">입력하면 바로 저장돼요.</div>
     </div>
     ${accRecordingWidgetHtml('monologue', mo.id, mo.title, recs)}`;
 }
 
 /* ---------- mode renderers ---------- */
 function accMoReadHtml(mo) {
-  let h = `<div class="acc-sub" style="margin-top:8px">문장을 누르면 A→H 상세 발음 카드가 펼쳐져요. 전체를 한 페이지에서 볼 수 있어요.</div>`;
+  let h = `<div class="acc-sub" style="margin-top:8px">문장을 누르면 A→H 상세 카드</div>`;
   (mo.sentences || []).forEach((sid, i) => {
     const s = ACCENT.sentences[sid]; if (!s) return;
     h += `<details class="acc-details acc-mo-sent" style="display:block">
@@ -8759,8 +8908,8 @@ function accMoReadHtml(mo) {
   return h;
 }
 function accMoShadowHtml(mo) {
-  let h = `<div class="acc-block gold"><h3>SHADOW — 음성을 듣고 문장별로 따라 말하기</h3>
-    <div class="acc-sub">위 음성 설정의 속도(${Number(ACCENT.settings.rate)}x)와 반복(${Number(ACCENT.settings.repeat)}회)으로 재생돼요. 문장을 듣고 최소 1회 이상 소리 내어 따라 말한 뒤 “따라 말하기 완료”를 눌러요.</div>
+  let h = `<div class="acc-block gold"><h3>SHADOW — 듣고 문장별로 따라 말하기</h3>
+    <div class="acc-sub">속도 ${Number(ACCENT.settings.rate)}x · 반복 ${Number(ACCENT.settings.repeat)}회 재생 → 소리 내어 따라 말하고 “따라 말하기 완료”</div>
     <div class="acc-mini-btns"><button class="btn sm soft" data-act="accPlayMonologue" data-id="${esc(mo.id)}">▶ 독백 전체 반복 재생</button><button class="btn sm danger" data-act="accStop">■ 정지</button></div></div>`;
   (mo.sentences || []).forEach((sid, i) => {
     const s = ACCENT.sentences[sid]; if (!s) return;
@@ -8778,7 +8927,7 @@ function accMoShadowHtml(mo) {
   return h;
 }
 function accMoCueHtml(mo) {
-  let h = `<div class="acc-block gold"><h3>CUE — 뜻과 첫 단어만 보고 말하기</h3><div class="acc-sub">영어 문장이 숨겨져 있어요. 한국어 의미와 첫 단어를 단서로 기억해 말한 뒤, “정답 보기”로 확인하세요.</div></div>`;
+  let h = `<div class="acc-block gold"><h3>CUE — 뜻과 첫 단어만 보고 말하기</h3><div class="acc-sub">한국어 뜻 + 첫 단어 단서로 말한 뒤 “정답 보기”</div></div>`;
   (mo.sentences || []).forEach((sid, i) => {
     const s = ACCENT.sentences[sid]; if (!s) return;
     const parsed = accParseMarkup(s.text);
@@ -8807,7 +8956,7 @@ function accFillWords(s) {
   return { parsed, blanks };
 }
 function accMoFillHtml(mo) {
-  let h = `<div class="acc-block gold"><h3>FILL — 핵심 단어 빈칸 채우기</h3><div class="acc-sub">강세가 표시된 핵심 단어가 빈칸이에요. 철자까지 정확히 직접 타이핑하고 “확인”을 눌러 검증하세요. 맞히지 못하면 다시 시도할 수 있어요.</div></div>`;
+  let h = `<div class="acc-block gold"><h3>FILL — 핵심 단어 빈칸 채우기</h3><div class="acc-sub">강세 단어가 빈칸 · 철자까지 정확히 타이핑 → “확인”</div></div>`;
   (mo.sentences || []).forEach((sid, i) => {
     const s = ACCENT.sentences[sid]; if (!s) return;
     const { parsed, blanks } = accFillWords(s);
@@ -8840,7 +8989,7 @@ function accMoFillHtml(mo) {
   return h;
 }
 function accMoRecallHtml(mo) {
-  let h = `<div class="acc-block gold"><h3>RECALL — 한국어만 보고 영어 문장 전체 회상</h3><div class="acc-sub">타이핑해서 정답과 비교하거나, 녹음으로 말해 보고 스스로 확인하세요. 타이핑 비교는 단어 철자까지 정확해야 정답이에요.</div></div>`;
+  let h = `<div class="acc-block gold"><h3>RECALL — 한국어만 보고 영어 문장 전체 회상</h3><div class="acc-sub">타이핑 비교는 철자까지 정확해야 정답 · 녹음으로 말해 보고 스스로 확인</div></div>`;
   (mo.sentences || []).forEach((sid, i) => {
     const s = ACCENT.sentences[sid]; if (!s) return;
     const res = ACC_RECALL_RESULT[sid];
@@ -8905,7 +9054,7 @@ function accMoPerformanceHtml(mo) {
     h += `<div class="acc-block"><h3>내 퍼포먼스 녹음</h3>${accRecListMiniHtml(recs)}</div>`;
     h += `</div>`;
   } else {
-    h += `<div class="acc-sub" style="text-align:center;margin-top:8px">대본과 발음 기호는 숨겨져 있어요. “연습 끝내기”를 누르면 원문과 녹음을 확인할 수 있어요.</div>`;
+    h += `<div class="acc-sub" style="text-align:center;margin-top:8px">대본·IPA 숨김 — “연습 끝내기”를 누르면 원문과 녹음 확인</div>`;
   }
   return h;
 }
@@ -8932,7 +9081,7 @@ VIEWS['accent:monologue'] = function () {
   h += `<div class="acc-sub" style="margin-top:4px"><b class="acc-gold">${esc(modeInfo.label)}</b> — ${esc(modeInfo.name)}</div>`;
   h += accMoMetaHtml(mo);
   h += accMoReviewHtml(mo);
-  h += `<details class="acc-details"><summary>음성 재생 설정 · 현재 음성 ${esc(accentVoiceInfo().name)}</summary>${accTtsControlsHtml()}</details>`;
+  h += `<details class="acc-details acc-tts-fold"><summary>음성 설정 · 현재 ${esc(accentVoiceInfo().name)} · ${Number(ACCENT.settings.rate)}x · ${Number(ACCENT.settings.repeat)}회</summary><div style="margin-top:8px">${accTtsControlsHtml()}</div></details>`;
 
   if (mode === 'READ') h += accMoReadHtml(mo);
   else if (mode === 'SHADOW') h += accMoShadowHtml(mo);
@@ -9316,13 +9465,13 @@ VIEWS['accent:voice'] = function () {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · MY VOICE</div>
       <h1 class="page-title">MY VOICE</h1>
-      <p class="page-sub">내 영어 음성을 녹음해 IndexedDB에 영구 저장하고, 같은 문장·독백의 여러 날짜 녹음과 비교해요. AI 음성 분석이나 자동 점수는 만들지 않아요.</p>
+      <p class="page-sub">녹음은 IndexedDB에 저장 · AI 분석·자동 점수 없음</p>
     </div></div>`;
 
   if (!supported) {
-    h += `<div class="notice warn">이 환경에서는 브라우저 녹음(MediaRecorder)을 지원하지 않거나 마이크 권한이 거부될 수 있어요. 녹음 버튼을 눌러 권한을 허용해 보거나, 아래 <b>음성 파일 업로드</b>로 mp3·m4a·wav·webm 파일을 저장할 수 있어요.</div>`;
+    h += foldHtml('안내', '<div class="tiny muted">이 환경에서는 브라우저 녹음(MediaRecorder)을 지원하지 않거나 마이크 권한이 거부될 수 있어요. <b>음성 파일 업로드</b>로 mp3·m4a·wav·webm 파일을 저장할 수 있어요.</div>');
   } else {
-    h += `<div class="notice">처음 녹음할 때 브라우저가 마이크 권한을 물어볼 수 있어요. 권한이 거부되면 안내와 함께 <b>음성 파일 업로드</b> 대체 방법을 안내해요. 녹음 파일은 localStorage가 아닌 IndexedDB(english_alive_db → recordings)에 저장돼요.</div>`;
+    h += foldHtml('안내', '<div class="tiny muted">처음 녹음할 때 마이크 권한을 물어볼 수 있어요. 녹음 파일은 localStorage가 아닌 IndexedDB(english_alive_db → recordings)에 저장돼요.</div>');
   }
 
   h += `<div class="acc-block gold"><h3>새 녹음</h3>
@@ -9334,7 +9483,7 @@ VIEWS['accent:voice'] = function () {
       <span class="tiny muted" data-acc-rec-live="1"></span>
       <input type="file" accept="audio/*" id="accVoiceUpload" hidden>
     </div>
-    <div class="acc-sub" style="margin-top:6px">녹음을 정지하면 자동으로 오늘 날짜와 함께 저장돼요. 같은 대상을 며칠 뒤 다시 녹음하면 여기서 나란히 비교할 수 있어요.</div>
+    <div class="acc-sub" style="margin-top:6px">정지하면 오늘 날짜로 자동 저장</div>
   </div>`;
 
   h += `<div class="acc-tabs" style="margin-top:10px">
@@ -9348,8 +9497,8 @@ VIEWS['accent:voice'] = function () {
   }
 
   h += `<section class="sec"><div class="sec-head"><div><div class="sec-title">저장된 녹음 <span class="en">Recordings</span></div>
-      <div class="sec-sub">${ACC_RECS_READY.ok ? recs.length + '개' : '불러오는 중…'} · 같은 대상의 녹음은 “비교 선택”으로 두 개를 골라 A → B로 번갈아 들어 보세요.</div></div></div>`;
-  if (!recs.length) h += `<div class="empty">아직 저장된 녹음이 없어요. 위에서 첫 녹음을 시작하거나 음성 파일을 업로드해 보세요.</div>`;
+      <div class="sec-sub">${ACC_RECS_READY.ok ? recs.length + '개' : '불러오는 중…'} · 두 개를 “비교 선택”하면 A → B 비교</div></div></div>`;
+  if (!recs.length) h += `<div class="empty">아직 저장된 녹음이 없어요.</div>`;
   else {
     const multi = Object.keys(groups).filter(k => groups[k].length > 1);
     if (multi.length) {
@@ -9513,7 +9662,7 @@ function accentNoteBodyHtml() {
   let h = `<div class="page-head"><div>
       <div class="page-kicker">ACCENT LAB · ACCENT NOTE</div>
       <h1 class="page-title">ACCENT NOTE</h1>
-      <p class="page-sub">발견한 발음 특징, 참고 인물, 참고 문장과 IPA, 어려웠던 점과 개선 방법을 기록하는 나만의 발음 연구 노트. 기존 단어장·문장 보관소와 바로 연결돼요.</p>
+      <p class="page-sub">발음 특징 · 참고 인물 · IPA를 기록하는 나만의 노트</p>
     </div></div>`;
   h += `<button class="btn primary block" data-act="accNewNote">+ 새 발음 노트</button>`;
   h += `<div class="acc-tabs" style="margin-top:8px">
@@ -9545,7 +9694,7 @@ VIEWS.anote = function () {
 
 function accNoteFormHtml(n) {
   n = n || {};
-  return `<div class="m-intro">발음 연구 노트는 이 기기에 저장되고 JSON 백업에도 포함돼요. 아래 “단어장·문장 보관소 연결”로 기존 ENGLISH ALIVE 자료와 바로 이어요.</div>
+  return `<div class="m-intro">이 기기에 저장 · JSON 백업 포함 · 단어장·문장 보관소와 바로 연결</div>
     <div class="field"><label class="f-label" for="anFeature">발견한 발음 특징<span class="req">*</span></label><textarea id="anFeature" rows="2" placeholder="예: rather의 모음 뒤 r은 영국식에서 거의 들리지 않는다">${esc(n.feature || '')}</textarea></div>
     <div class="form-grid">
       <div class="field"><label class="f-label" for="anPerson">참고 인물</label><input type="text" id="anPerson" value="${esc(n.person || '')}" placeholder="예: Florence Pugh · Tilda Swinton"></div>
@@ -9873,6 +10022,63 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- boot ---------- */
+let SW_HAD_CONTROLLER = false;
+function showSwUpdateBar() {
+  const bar = document.getElementById('swUpdateBar');
+  if (!bar) return;
+  bar.hidden = false;
+  bar.classList.add('show');
+}
+function setupServiceWorker() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  SW_HAD_CONTROLLER = !!navigator.serviceWorker.controller;
+  const bar = document.getElementById('swUpdateBar');
+  if (bar) bar.addEventListener('click', () => {
+    try { sessionStorage.setItem('ea_sw_reloaded', '1'); } catch (e) {}
+    location.reload();
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!SW_HAD_CONTROLLER) return; // 첫 설치(claim)는 안내하지 않음
+    let reloaded = false;
+    try { reloaded = sessionStorage.getItem('ea_sw_reloaded') === '1'; } catch (e) {}
+    if (reloaded) { // 방금 새 버전으로 리로드됨 — 무한 루프 방지
+      try { sessionStorage.removeItem('ea_sw_reloaded'); } catch (e) {}
+      return;
+    }
+    showSwUpdateBar();
+  });
+  try {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      try { reg.update(); } catch (e) {}
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') { try { reg.update(); } catch (e) {} }
+      });
+    }).catch(() => {});
+  } catch (e) {}
+}
+/* iOS Safari는 음성 목록이 늦게 도착 — 도착하면 현재 화면의 음성 표기를 갱신 */
+let _ttsUiPending = false;
+function onTtsVoicesSettled() {
+  if (_ttsUiPending) return;
+  const active = document.activeElement;
+  if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+  if (R.tab === 'record' && !R.view) {
+    _ttsUiPending = true;
+    setTimeout(() => { _ttsUiPending = false; try { render(); } catch (e) {} }, 30);
+  } else if ((R.tab === 'atoday' && !R.view) || (R.tab === 'amono' && R.view === 'monologue')) {
+    if (!document.querySelector('details.acc-tts-fold[open]')) return;
+    const y = window.scrollY;
+    _ttsUiPending = true;
+    setTimeout(() => {
+      _ttsUiPending = false;
+      try {
+        render();
+        const d = document.querySelector('details.acc-tts-fold'); if (d) d.open = true;
+        window.scrollTo(0, y);
+      } catch (e) {}
+    }, 30);
+  }
+}
 function boot() {
   loadAll();
   ensureSeed();
@@ -9884,9 +10090,7 @@ function boot() {
   else { R.tab = 'home'; }
   R.view = null; R.id = null;
   render();
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch (e) {}
-  }
+  setupServiceWorker();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
